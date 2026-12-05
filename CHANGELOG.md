@@ -51,3 +51,8 @@
 ### Developer tooling
 - Добавлен Bash-скрипт для получения актуального состояния ветки `main` с GitHub с пропуском обновления, если чистая локальная копия уже актуальна.
 - Обновление выполняется через временный clone и замену каталога проекта; локальные изменения и неотслеживаемые файлы в каталоге проекта удаляются.
+
+### Documentation / maintenance memory — 2026-12-06
+- Полностью расширен PROJECT_CONTEXT: структура и архитектура, схема UserDefaults, edge gestures, сохранение Easter egg, отчётная математика, Qwen/llama, notifications, Premium, bank placeholder, sync contract, исторические ошибки сборки и release checklist.
+- Отдельно отмечен риск отсутствия recovery backup при ошибке декодирования UserDefaults JSON, а также зеркальный ключ валюты `FyneTrack.currencyCode`.
+- Зафиксированы исторические Xcode ошибки `gesturesSection` и `Command PhaseScriptExecution failed` без утверждения, что они присутствуют в текущей версии.
