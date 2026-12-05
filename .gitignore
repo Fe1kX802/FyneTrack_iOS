@@ -1,0 +1,36 @@
+# Xcode
+.DS_Store
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+xcuserdata/
+*.moved-aside
+DerivedData/
+build/
+*.hmap
+*.ipa
+*.dSYM
+*.dSYM.zip
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Packages/
+
+# Local signing and machine-specific settings
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.cer
+*.key
+*.pem
+Secrets.xcconfig
+Local.xcconfig
+
+# Downloaded local inference models
+*.gguf
+*.gguf.part
+
+# macOS
+.AppleDouble
+.LSOverride
