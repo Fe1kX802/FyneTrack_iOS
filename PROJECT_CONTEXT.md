@@ -75,7 +75,7 @@ No successful build or device test is asserted by this repository documentation.
 ## Known gaps / verification items
 
 - Verify the Xcode project archive contents and the target's actual `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`, bundle identifier and deployment target.
-- Confirm whether the title-tap smile-rain easter egg still exists. The checked-in `ContentView.swift` currently contains the seven-tap trigger, although earlier project decisions described removing it. Do not silently change behavior while only doing repository maintenance.
+- The seven-tap smile-rain easter egg in `ContentView.swift` is intentional and should be retained. Do not remove it during cleanup or refactoring without an explicit request.
 - Verify that all README feature descriptions match current source and the actual project archive.
 - CloudKit sync is not implemented; `SyncArchitecture.swift` is an abstraction/contract only.
 - Bank import is not implemented merely because a setting toggle exists.
