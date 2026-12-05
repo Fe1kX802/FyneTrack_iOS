@@ -1,100 +1,197 @@
 # FyneTrack iOS — Project Context
 
-## Project identity
+> Главная техническая память iOS-проекта. Перед каждой задачей сверяй её с актуальным кодом. Если документация и исходники расходятся, исходники являются source of truth; исправь документацию после проверки. Исторические ошибки ниже не означают, что они присутствуют в текущем commit.
 
-- Repository: `Fe1kX802/FyneTrack_iOS`
-- Default branch: `main`
-- Platform: iOS 17.0 or newer (as documented in the project README)
-- UI/framework: SwiftUI
-- Language: Swift
-- App entry point: `FyneTrack/FyneTrackApp.swift`
-- Main state owner: `AppStore`, injected into the view hierarchy as an environment object
-- Xcode project: supplied as `FyneTrack.xcodeproj.zip`; extract it before opening in Xcode
-- Current marketing version/build number: not independently verified from the checked-in Xcode project archive. The README history records 2.0.7, but that is not proof of the current target build settings.
+## 1. Идентификация и состояние
 
-## Source layout
+- Репозиторий: `Fe1kX802/FyneTrack_iOS`.
+- Основная ветка: `main`.
+- Нативное приложение iOS на Swift + SwiftUI; WebView нет.
+- Deployment target по текущей документации: iOS 17.0+. **Проверить фактическое значение в распакованном Xcode project**, не считать документацию доказательством.
+- Entry point: `FyneTrack/FyneTrackApp.swift`.
+- Центральное состояние: `AppStore`, создаётся как StateObject и передаётся через environmentObject.
+- Xcode-проект хранится в репозитории архивом `FyneTrack.xcodeproj.zip`. Сначала распаковать архив, затем открыть `FyneTrack.xcodeproj`.
+- Текущие MARKETING_VERSION, CURRENT_PROJECT_VERSION, bundle identifier, deployment target и точные версии пакетов не были независимо подтверждены из архива. Историческая запись 2.0.7 в README не доказывает актуальную версию. Не придумывать версию.
+- Локальная сборка требует Xcode, разрешения Swift Package Manager и корректной Signing & Capabilities. Для тестовой установки на своё устройство может использоваться Personal Team; распространение требует соответствующей подписи/аккаунта.
 
-- `FyneTrack/FyneTrackApp.swift` — SwiftUI application entry point and shared store injection.
-- `FyneTrack/ContentView.swift` — main screen, expected/actual expense mode, filters, sorting, totals, sheets and edge panels.
-- `FyneTrack/ExpenseEditorView.swift` — expense editing UI.
-- `FyneTrack/FiltersView.swift` — extended filters.
-- `FyneTrack/SettingsView.swift` — appearance, icon, theme, categories, currency, notifications, bank-connection placeholder and Premium debug controls.
-- `FyneTrack/Models.swift` — expense/category/settings/currency models and Premium access policy.
-- `FyneTrack/NotificationManager.swift` — local notification handling.
-- `FyneTrack/IconManager.swift` — alternate app icon selection.
-- `FyneTrack/ReportView.swift` — expense analytics and report UI.
-- `FyneTrack/QwenAIService.swift` — local Qwen model download, integrity verification and inference integration.
-- `FyneTrack/SyncArchitecture.swift` — provider-neutral sync contracts, change/cursor models, payload codec and conflict ordering. This is not a CloudKit implementation.
-- `FyneTrack/Theme.swift` — app appearance and gradient styling.
-- `FyneTrack/Info.plist` — app metadata and platform configuration.
-- `FyneTrack/Assets.xcassets/` — app icon asset catalog.
-- `FyneTrack/Resources/FinancialAnalystPrompt.txt` — prompt bundled with the app.
-- `FyneTrack/Scripts/embed-llama-framework.sh` — helper script related to llama framework embedding.
-- `SYNC_ARCHITECTURE.md` — sync design notes.
-- `TECHNICAL_DOCUMENTATION_RU_EN.md` — bilingual technical documentation.
+## 2. Продуктовая логика
 
-## Product behavior recorded in source/docs
+- Есть два раздельных массива: ожидаемые расходы и фактические расходы.
+- Суммы хранятся как `Int64 amountCents` — целые сотые доли выбранной валюты. Для ввода используется Decimal-based MoneyFormatter; не заменять денежную математику на Double.
+- Уровни важности: 1 — необязательный, 2 — желательный, 3 — обязательный. Числа 1–3 используются в фильтрах, уведомлениях, аналитике и сериализации; менять их можно только с миграцией.
+- Expense содержит UUID id, title, amountCents, optional nextPaymentDate, importance, category, createdAt, source и optional bankTransactionID.
+- Категории имеют устойчивый String id, title и SF Symbol name. Есть стандартные «Подписки» и «Прочее», пользовательские категории. Удаление категории не должно удалять расходы, уже ссылающиеся на неё; фильтр по удалённой категории очищается.
+- Валюты: RUB, USD, EUR, GBP, KZT, BYN, TRY, CNY, AED, CHF, CAD, AUD, PLN, UAH.
+- Смена валюты меняет символ/формат отображения, **не конвертирует сохранённые значения**. Это намеренно и должно оставаться ясно обозначенным в UI.
+- Темы automatic/light/dark; палитры orange/blue/purple/green/pink/cyan/solid; альтернативные иконки Light/Dark и варианты по палитре.
+- Локальные уведомления можно включить, задать lead time 1–21 день и выбрать важность.
+- Есть статистический отчёт по выбранному месяцу и отдельный словесный/нейроотчёт с локальной Qwen-моделью.
+- UI использует стеклянные поверхности на основе regularMaterial, градиентные наложения, tint, border и shadow. При правках визуально проверять светлую и тёмную темы, потому что opacity/контраст зависят от colorScheme.
 
-- Expected and actual expenses are represented separately.
-- Amounts are stored as integer minor units (`Int64` cents/kopecks); display formatting depends on the selected currency.
-- Expense records include title, amount, optional next-payment date, importance (1–3), category, creation date and source metadata.
-- Categories can be added and removed; deleting a category does not delete already stored expense records.
-- Currency choices include RUB, USD, EUR, GBP, KZT, BYN, TRY, CNY, AED, CHF, CAD, AUD, PLN and UAH. Changing the display currency does not perform exchange conversion.
-- Appearance settings include automatic/light/dark theme, gradient presets and alternate app icon modes.
-- Local notifications can be configured by lead time and importance.
-- The report flow includes a statistical report and an optional local Qwen3-0.6B worded report. The GGUF model is downloaded separately and is not intended to be committed.
-- The Premium debug override is intended for Debug builds; Release access must rely on verified entitlement.
-- The settings UI contains a bank-connection switch, but this alone is not a bank integration.
-- Data persistence is described in README as local on-device storage. Do not claim cross-device sync is implemented.
+## 3. Архитектура и файлы
 
-## Dependencies and external resources
+- `FyneTrack/FyneTrackApp.swift` — SwiftUI entry point, создание AppStore и environment injection.
+- `FyneTrack/AppStore.swift` — @MainActor ObservableObject, расходы, настройки, UserDefaults persistence, уведомления, Premium entitlement.
+- `FyneTrack/ContentView.swift` — основной экран, режим expected/actual, суммы, список, фильтры, сортировки, sheets, edge panels, свайпы, title-tap Easter egg. Файл большой (~1000 строк); осторожно разделять состояние и gesture ownership.
+- `FyneTrack/ExpenseEditorView.swift` — создание/редактирование расходов, Decimal amount input, дата, важность, категория, удаление.
+- `FyneTrack/FiltersView.swift` — расширенные фильтры, категории, важность, сортировка, сброс.
+- `FyneTrack/SettingsView.swift` — палитра, иконка, тема, категории, bank placeholder, валюта, уведомления, Premium debug, подпись.
+- `FyneTrack/Models.swift` — Expense, ExpenseCategory, AppSettings, AppCurrency, enums, MoneyFormatter-related models, PremiumAccessPolicy.
+- `FyneTrack/Theme.swift` — градиенты, glass UI modifiers, money formatting и date helpers.
+- `FyneTrack/NotificationManager.swift` — UserNotifications scheduling/cancellation.
+- `FyneTrack/IconManager.swift` — UIApplication alternate app icons.
+- `FyneTrack/ReportView.swift` — статистика месяца, category breakdown, partial-month logic, Qwen report UI and report validation.
+- `FyneTrack/QwenAIService.swift` — QwenModelManager download/verify/delete and llama inference engine.
+- `FyneTrack/SyncArchitecture.swift` — типы и протоколы будущего provider-neutral sync; это не реализация CloudKit.
+- `FyneTrack/Info.plist` — app metadata/platform settings.
+- `FyneTrack/Assets.xcassets` — app icon catalog.
+- `FyneTrack/Resources/FinancialAnalystPrompt.txt` — prompt для локальной модели.
+- `FyneTrack/Scripts/embed-llama-framework.sh` — embedding helper для llama framework; проверять его соответствие текущему Xcode build phases.
+- `FyneTrack.xcodeproj.zip` — проект Xcode.
+- `SYNC_ARCHITECTURE.md` — описание будущей синхронизации.
+- `TECHNICAL_DOCUMENTATION_RU_EN.md` — расширенная двуязычная техническая документация; сверять с кодом, поскольку в ней могут оставаться старые названия типов/описания.
 
-- The AI implementation imports `LlamaSwift` and downloads `Qwen3-0.6B-Q8_0.gguf` from Hugging Face when requested.
-- The model is stored under the app's Application Support directory and excluded from iCloud backup by the model manager.
-- The model file is large and must not be added to Git.
-- Xcode must resolve the Swift Package dependency before building the AI-enabled target.
+## 4. Навигация и жесты — не ломать без проверки
 
-## Build and verification
+- На главном экране есть верхняя панель: шестерёнка слева, бренд-заголовок по центру, плюс справа.
+- Переключение ожидаемых/фактических расходов выполняется горизонтальным свайпом по основной области; жест имеет порог по горизонтальному смещению и не должен срабатывать при вертикальном скролле.
+- Краевой свайп слева открывает боковую панель аналитики.
+- Краевой свайп справа открывает быстрый экран создания нового расхода.
+- Открытая edge panel закрывается обратным свайпом/тапом; при открытом sheet или edge panel конкурирующие жесты блокируются.
+- Настройки и редактор также открываются модальными sheet flows.
+- Пользовательский переключатель полного отключения свайпов был удалён по решению пользователя. **Не возвращать настройку swipesEnabled и не добавлять глобальный gesture toggle.** Само жестовое управление остаётся важной частью UX.
+- Исторически были боковые жесты и переключение режимов; при изменении layout проверять зоны краёв, ScrollView и конкуренцию с системными navigation gestures.
+- Категорийный фильтр автоматически очищается, если выбранная категория удалена.
 
-1. Extract `FyneTrack.xcodeproj.zip`.
-2. Open the extracted `FyneTrack.xcodeproj` in Xcode.
-3. Select the `FyneTrack` target and configure Signing & Capabilities with a development team.
-4. Allow Xcode/Swift Package Manager to resolve dependencies.
-5. Build for an iOS 17+ simulator.
-6. Run on a physical device to validate notifications, alternate icons, storage and local model behavior.
+## 5. Намеренная Easter egg
 
-No successful build or device test is asserted by this repository documentation. Record actual Xcode version, target version/build and test results after they are run.
+- В `ContentView.swift` на заголовке `ƒyneTrack` ведётся счётчик нажатий.
+- Каждые семь нажатий запускают короткую анимацию SmileRainOverlay примерно на 2.35 секунды.
+- Пользователь явно подтвердил, что пасхалка ему нравится и её нужно оставить.
+- Не удалять, не отключать и не переписывать поведение пасхалки при «чистке», рефакторинге или упрощении заголовка без прямой просьбы.
+- Android-порт также содержит семитаповую smile/rain Easter egg; сохранять согласованность.
 
-## Repository hygiene
+## 6. Локальное хранение и обратная совместимость
 
-- Keep Xcode user data, DerivedData, local signing material, provisioning profiles, build products and downloaded GGUF model files out of Git.
-- Keep source assets, project configuration, scripts and documentation in Git.
-- The checked-in Xcode project is currently packaged as `FyneTrack.xcodeproj.zip`. Do not remove it or replace it without verifying a usable project file is committed.
-- Never commit signing certificates, private keys, provisioning profiles, API tokens or personal machine configuration.
+- AppStore хранит данные в UserDefaults JSON:
+  - `FyneTrack.expenses.v1`
+  - `FyneTrack.actualExpenses.v1`
+  - `FyneTrack.settings.v1`
+- Валюта дополнительно записывается под `FyneTrack.currencyCode`, потому что отчётный код читает этот ключ напрямую. При изменении схемы не допускать рассинхронизации этого ключа с `settings.currency`.
+- AppStore загружает expected и actual независимо через JSONDecoder.
+- **Существенный риск текущего persistence:** если JSON-массив расхода повреждён и decode не проходит, текущий `load()` просто не присваивает декодированное значение (остаётся пустой массив). В отличие от Android FyneStore, явной recovery-копии и диагностического сообщения для raw JSON здесь нет. Не вызывать автоматическую перезапись/сохранение пустого массива до того, как пользовательские данные можно восстановить. Следующая задача для надёжности — backup raw UserDefaults payload и логирование decode failure.
+- AppSettings использует decodeIfPresent/defaults для новых полей; при пустом списке категорий назначаются defaults. Сохранять backward compatibility при добавлении новых полей.
+- AppStore после изменений ожидаемых расходов обновляет уведомления; изменения фактических расходов не должны влиять на reminder schedule.
+- При изменении настроек notificationDays clamp 1...21.
+- Не удалять ключи `.v1` и не менять Codable schema без явной миграции/обратной совместимости. Не переносить данные на iCloud самовольно.
 
-## Known gaps / verification items
+## 7. Отчёты и денежная логика
 
-- Verify the Xcode project archive contents and the target's actual `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`, bundle identifier and deployment target.
-- The seven-tap smile-rain easter egg in `ContentView.swift` is intentional and should be retained. Do not remove it during cleanup or refactoring without an explicit request.
-- Verify that all README feature descriptions match current source and the actual project archive.
-- CloudKit sync is not implemented; `SyncArchitecture.swift` is an abstraction/contract only.
-- Bank import is not implemented merely because a setting toggle exists.
-- StoreKit purchase/entitlement integration must be verified before describing Premium as commercially active.
-- Run a clean Xcode build and physical-device smoke test before release.
+- `ReportView.swift` содержит `ExpenseReportStatistics` с schemaVersion 2, периодом, валютой, expected/actual totals, разницей, counts, partial-month flags и breakdown по категориям.
+- Разница определяется как фактические расходы минус ожидаемые:
+  - отрицательная — экономия;
+  - положительная — перерасход;
+  - ноль — соответствие плану.
+- Для текущего месяца сравнивается только уже прошедшая часть месяца: expected expenses с датой в пределах comparison period сопоставляются с actual за тот же период. Полный месячный expected total хранится отдельно для контекста.
+- Для записи без nextPaymentDate используется createdAt как дата попадания в отчёт.
+- Суммы суммируются с saturating arithmetic, чтобы не допускать Int64 overflow.
+- Отчёт группирует expected/actual по category id, рассчитывает экономию и превышение лимита.
+- Не менять правила partial month без тестов на текущий месяц, завершённый месяц, пустые данные и незапланированные расходы.
+- Текстовые финансовые выводы сначала рассчитываются детерминированно Swift-кодом. Qwen не должна самостоятельно вычислять суммы, разницы, валютные курсы или классифицировать категории. Она получает подготовленные факты и помогает с формулировками.
+- При формировании отчёта запрещено превращать смену валюты отображения в конвертацию. Суммы в базе — это просто сотые доли выбранной валюты на момент ввода; историческая валюта каждой записи отдельно не сохраняется.
 
-## Working agreement
+## 8. Qwen / llama.cpp
 
-- Do not commit directly to `main`; create a task branch and open a pull request.
-- Before every task, read this file, `CHANGELOG.md` and `README.md`.
-- After each task, update the changelog and context when relevant.
-- Versioning policy: ordinary fix increments the last number; substantial change increments the middle number; global rewrite increments the first number.
-- Archive naming: `FyneTrack-iOS-[version].zip`.
+- В коде используется `LlamaSwift` и локальная Qwen3-0.6B Q8_0 GGUF.
+- URL модели: Hugging Face Qwen/Qwen3-0.6B-GGUF, файл `Qwen3-0.6B-Q8_0.gguf`.
+- Ожидаемый размер файла: 639,446,688 bytes (примерно 639 MB).
+- В коде закреплены SHA-256 и проверка целостности; не менять expected size/hash без проверки нового артефакта.
+- Модель загружается по запросу, отдельно от приложения, не хранится в Git и не должна включаться в обычный исходный архив.
+- Менеджер модели имеет состояния checking/notDownloaded/downloading/cancelling/verifying/ready/failed, умеет отменять загрузку, проверять существующий файл и удалять модель.
+- Перед удалением выгружается модель из inference engine. После загрузки/перемещения файла нужно проверять размер и SHA-256.
+- Модель хранится в Application Support; не путать с UserDefaults и не синхронизировать GGUF через iCloud.
+- Интернет нужен для загрузки GGUF и разрешения Swift Package dependencies, но обычное ведение расходов и статистический отчёт работают локально.
+- В случае PhaseScriptExecution failed проверять полный build log, Xcode Build Phases, пути к llama framework, архитектуры, права выполнения shell scripts и состояние SwiftPM; не лечить ошибку удалением скрипта вслепую.
+- Не утверждать, что нейроотчёт работает на конкретном устройстве, пока не проверены загрузка модели, inference и память на физическом устройстве.
 
-## Source refresh scripts
+## 9. Уведомления и alternate icons
 
-- `update_fynetrack_ios.sh` — Bash-скрипт для macOS, который можно запускать по абсолютному пути из любого рабочего каталога.
-- Скрипт проверяет удалённый SHA ветки `main`. Если локальная Git-копия чистая и уже на этом SHA, обновление пропускается.
-- Иначе он клонирует актуальный `main` во временный каталог, затем заменяет текущую папку проекта. При ошибке замены trap пытается восстановить прежнюю папку.
-- Нужны Git, интернет и настроенная Git-аутентификация для приватного репозитория.
-- Обновление намеренно удаляет локальные незакоммиченные изменения, неотслеживаемые файлы, локальные настройки и результаты сборки внутри папки проекта. Перед запуском сохранить всё нужное в Git или отдельно.
-- Скрипт обновляет именно `main`, а не открытые PR и не локальные feature-ветки.
+### Notifications
+- Используется UserNotifications.
+- Запрашиваются alert/sound/badge permissions при включении.
+- Перед перепланированием удаляются ожидающие requests с префиксом `fynetrack.expense.`.
+- Уведомления создаются для ожидаемых расходов с nextPaymentDate и выбранной важностью; в коде берутся до 60 ближайших eligible расходов.
+- Напоминание ставится на календарную дату paymentDate минус notificationDays, с проверкой, что reminderDate ещё в будущем.
+- Текст: «Скоро списание», название расхода и сумма. Проверять часовой пояс, переходы DST, разрешение, отзыв разрешения, повторное планирование и лимиты pending notifications.
+
+### Alternate app icons
+- IconManager использует `UIApplication.shared.supportsAlternateIcons` и `setAlternateIconName`.
+- automatic выбирает Light/Dark по colorScheme; light/dark — фиксированные варианты; gradient — подготовленный вариант под выбранную палитру.
+- Ассеты должны совпадать с именами alternate icons, зарегистрированными в Xcode project. Одних PNG в Assets.xcassets недостаточно — сверять проектные настройки.
+- Ошибка установки иконки сейчас логируется через print; на физическом устройстве проверять все варианты и смену системной темы.
+
+## 10. Premium и банковский placeholder
+
+- AppStore вычисляет hasPremiumAccess через PremiumAccessPolicy: подтверждённый entitlement даёт доступ; debug override работает только в DEBUG; Release без подтверждённой покупки не должен выдавать Premium.
+- В SettingsView Premium debug toggle доступен только в DEBUG; в Release показан disabled placeholder.
+- Полноценная StoreKit purchase/transaction verification/restore flow в текущем репозитории не подтверждена и не должна описываться как реализованная.
+- В SettingsView есть «Банковские счета» / «Подключение к банку»; текст прямо сообщает, что подключение банков и импорт операций находятся в разработке. Это placeholder, не реальная интеграция.
+- `Expense.source` и `bankTransactionID` — поля модели для будущего источника/дедупликации, не доказательство импорта.
+- Не делать банковский переключатель рабочим без согласованного API, auth, privacy/security design и UX.
+
+## 11. Синхронизация
+
+- `SyncArchitecture.swift` определяет provider-neutral модели: SyncChange, SyncCursor, SyncBatch, SyncAvailability, ExpenseSyncProvider, SyncConflictPolicy, SyncPayloadCodec.
+- Есть концепция tombstone для удаления, cursor и deterministic conflict ordering по revision/modifiedAt.
+- **Реальной синхронизации нет:** нет CloudKit provider, network transport, subscriptions, upload queue, pull loop, retry policy, schema migration или интеграции с AppStore.
+- Наличие файла — архитектурная заготовка/контракт, не feature.
+- В будущем синхронизация должна учитывать удаления, конфликты, повторную доставку, устойчивые UUID, offline changes, миграцию и приватность. Не начинать реализацию без отдельного плана и проверки iCloud capabilities/entitlements.
+
+## 12. История известных проблем и исправлений
+
+### iOS — ошибки сборки/компиляции, встречавшиеся в работе
+- В одной из предыдущих итераций Xcode выдавал `Cannot find 'gesturesSection' in SettingsView` (строка 31). Это была ошибка согласования структуры SettingsView/ссылки на отсутствующий section; в текущем дереве SettingsView использует gradientSection, iconSection, themeSection, categoriesSection, bankConnectionSection, currencySection, notificationSection, premiumDebugSection, signature. Не считать старую ошибку активной, но при рефакторинге сверять все section references.
+- Также встречалась общая ошибка `Command PhaseScriptExecution failed`. Она не указывает на единственную причину. Проверять полный Xcode build log, конкретный Run Script Phase, путь к скрипту, executable bit, shebang, env vars, llama framework embedding и доступность исходного framework.
+- В прошлом проект собирался/устанавливался без платной Apple Developer Program через Personal Team; подпись может истекать и требует повторной установки/подписания. Не обещать бессрочную установку.
+- После изменений проекта/пакетов обязательно делать clean build, а не только проверять синтаксис отдельных Swift-файлов.
+
+### iOS — устойчивые тонкие места
+- UserDefaults JSON decode errors сейчас не имеют Android-подобного recovery backup; риск потери доступа к данным при повреждении payload описан выше.
+- Валюта хранится в AppSettings и зеркальном ключе UserDefaults; не рассинхронизировать.
+- Жесты edge panels, mode switch и вертикальный scroll могут конфликтовать. При UI changes тестировать на реальном iPhone и симуляторе.
+- Семитаповая smile-rain Easter egg — intentional; сохранить.
+- Qwen загрузка/inference зависит от SwiftPM и нативной llama integration; build phase script errors нельзя лечить удалением embed script без понимания его назначения.
+- Версии Xcode project archive и реальные build settings пока не сверены с контекстом; любые claims о bundle id/build version требуют проверки архива.
+
+## 13. Проверки перед релизом
+
+1. Распаковать `FyneTrack.xcodeproj.zip`; проверить MARKETING_VERSION, CURRENT_PROJECT_VERSION, PRODUCT_BUNDLE_IDENTIFIER, IPHONEOS_DEPLOYMENT_TARGET, signing settings, build configurations и package references.
+2. Выполнить чистую сборку для iOS simulator и физического устройства на поддерживаемой версии Xcode.
+3. Проверить CRUD expected/actual, суммы на больших значениях, ввод запятой/точки, смену валюты, пользовательские категории, удаление категории, фильтры, сортировки и сохранность данных после перезапуска.
+4. Проверить навигацию: left-edge analytics, right-edge new expense, mode-switch swipe, sheet presentation/dismissal, вертикальный scroll и системные edge gestures.
+5. Проверить 7-tap Easter egg; она должна сохраниться.
+6. Проверить уведомления: permission grant/deny/revoke, lead time, priority, редактирование/удаление расхода, перезапуск приложения.
+7. Проверить alternate icons в реальном приложении, включая automatic theme changes.
+8. Проверить Qwen: загрузка, отмена, SHA mismatch, недостаток места, удаление, повторная загрузка, inference и поведение при сворачивании приложения.
+9. Проверить Premium Release gating; debug override не должен работать в Release.
+10. Проверить повреждённый UserDefaults payload на копии данных и добавить recovery path до широкого релиза.
+11. Проверить privacy disclosures: финансовые записи локальны; модель скачивается отдельно; не заявлять cloud sync или bank import.
+
+## 14. Рабочее соглашение
+
+- Перед задачей читать этот файл, README и CHANGELOG, затем связанные исходники.
+- Не коммитить прямо в main: отдельная ветка → изменения → diff → доступные проверки → PR. Не сливать PR без явного согласия пользователя.
+- После задачи обновлять CHANGELOG и PROJECT_CONTEXT при изменении архитектуры, поведения, ограничений или списка известных проблем.
+- Версионирование: обычное изменение — patch +1; существенный фикс/изменение — minor +1 с обнулением patch; глобальное изменение — major +1 с обнулением остальных частей.
+- Архив: `FyneTrack-iOS-[версия].zip`.
+- Не добавлять комментарии в исходники, если пользователь явно не просил; пояснения хранить в документации.
+- Не удалять функции/пасхалки и не менять UX «заодно» при рефакторинге.
+- Не добавлять в Git GGUF, signing certificates, private keys, provisioning profiles, DerivedData, локальные настройки Xcode и secrets.
+
+## 15. Source refresh script
+
+- `update_fynetrack_ios.sh` находится в корне и предназначен для macOS.
+- Проверяет SHA удалённой ветки `main`; если локальная Git-копия чистая и совпадает с origin/main, скачивание пропускается.
+- Иначе клонирует main во временную папку и заменяет локальный каталог проекта. Обновляет именно main, не открытые PR и не feature branches.
+- Запускается по абсолютному пути из любого рабочего каталога.
+- Важно: обновление заменяет каталог целиком и удаляет незакоммиченные изменения, untracked файлы, локальные настройки и результаты сборки. Сохранить нужное в Git или отдельно до запуска.
