@@ -350,7 +350,6 @@ struct ExpenseReportView: View {
             ),
             accent: accent
         )
-        .padding(.horizontal, 18)
     }
 
     private var monthSelector: some View {
