@@ -1105,7 +1105,7 @@ private struct ReportAnalyticsDetails: View {
                     Spacer()
                     Text(MoneyFormatter.string(fromCents: statistics.differenceCents == Int64.min ? Int64.max : abs(statistics.differenceCents)))
                         .fontWeight(.bold)
-                        .foregroundStyle(statistics.differenceCents > 0 ? .red : (statistics.differenceCents < 0 ? .green : .secondary))
+                        .foregroundStyle(statistics.differenceCents > 0 ? Color.red : (statistics.differenceCents < 0 ? Color.green : Color.secondary))
                 }
             }
             .font(.system(size: 12))
