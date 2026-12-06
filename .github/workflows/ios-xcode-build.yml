@@ -40,7 +40,7 @@ jobs:
 
       - name: Prepare project and link DistortionWavesKit
         run: |
-          gem install xcodeproj -v 1.28.1 --no-document
+          gem install --user-install xcodeproj -v 1.28.1 --no-document
           bash scripts/prepare-xcode-project.sh --no-open
           echo "PROJECT=FyneTrack.xcodeproj" >> "$GITHUB_ENV"
           xcodebuild -list -project FyneTrack.xcodeproj
