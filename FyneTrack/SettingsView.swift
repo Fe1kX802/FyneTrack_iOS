@@ -545,6 +545,7 @@ private struct CategoryManagerView: View {
 }
 
 
+@MainActor
 private struct DeveloperModeView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.dismiss) private var dismiss
