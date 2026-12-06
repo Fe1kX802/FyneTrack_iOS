@@ -437,7 +437,8 @@ struct ContentView: View {
                     actualExpenses: store.actualExpenses,
                     isPremium: store.hasPremiumAccess,
                     gradientPreset: store.settings.gradientPreset,
-                    accent: store.settings.gradientPreset.accent
+                    accent: store.settings.gradientPreset.accent,
+                    onClose: onClose
                 )
                 .presentationDetents([.large])
             }
