@@ -32,7 +32,7 @@ final class QwenModelManager: NSObject, ObservableObject, @preconcurrency URLSes
     }
 
     @Published private(set) var state: State = .checking {
-        didSet { DeveloperDiagnostics.shared.record("Qwen", "Model state: \\(state.diagnosticLabel)") }
+        didSet { DeveloperDiagnostics.shared.record("Qwen", "Model state: \(state.diagnosticLabel)") }
     }
 
     static let modelFileName = "Qwen3-0.6B-Q8_0.gguf"
