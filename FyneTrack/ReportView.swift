@@ -218,8 +218,10 @@ struct ExpenseReportView: View {
     let isPremium: Bool
     let gradientPreset: GradientPreset
     let accent: Color
+    var onClose: (() -> Void)? = nil
 
     @State private var selectedMode: ExpenseReportMode = .statistics
+    @State private var neuroGradientRotation = 0.0
     @StateObject private var qwenModel = QwenModelManager.shared
     @State private var generatedReport: FinancialReport?
     @State private var isGenerating = false
@@ -277,28 +279,33 @@ struct ExpenseReportView: View {
                     Text("Отчёт по расходам")
                         .font(.system(size: 20, weight: .bold, design: .rounded))
                     Spacer()
-                    Button("Готово") { dismiss() }
+                    Button("Готово") {
+                        if let onClose { onClose() } else { dismiss() }
+                    }
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(accent)
                 }
                 .padding(.horizontal, 22)
                 .padding(.vertical, 17)
 
-                Picker("Формат отчёта", selection: $selectedMode) {
-                    ForEach(ExpenseReportMode.allCases) { mode in
-                        Text(mode.title).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 18)
-                .padding(.bottom, 12)
+                reportModeSelector
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 12)
 
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 14) {
                         monthSelector
                         Group {
                             if selectedMode == .statistics {
-                                statisticsContent
+                                VStack(spacing: 14) {
+                                    statisticsContent
+                                    ReportAnalyticsDetails(
+                                        expectedExpenses: expectedExpenses,
+                                        actualExpenses: actualExpenses,
+                                        selectedMonth: selectedMonth,
+                                        accent: accent
+                                    )
+                                }
                             } else if isPremium {
                                 verbalReportContent
                             } else {
@@ -310,6 +317,11 @@ struct ExpenseReportView: View {
                     .padding(.top, 7)
                     .padding(.bottom, 30)
                 }
+            }
+        }
+        .onAppear {
+            withAnimation(.linear(duration: 5).repeatForever(autoreverses: false)) {
+                neuroGradientRotation = 360
             }
         }
         .onChange(of: selectedMonth) { _, _ in
@@ -334,6 +346,63 @@ struct ExpenseReportView: View {
         } message: {
             Text("Для следующего словесного отчёта модель придётся скачать заново.")
         }
+    }
+
+    private var reportModeSelector: some View {
+        HStack(spacing: 6) {
+            Button {
+                selectedMode = .statistics
+            } label: {
+                Text("Статистика")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 11)
+                    .background {
+                        if selectedMode == .statistics {
+                            Capsule().fill(accent.opacity(0.18))
+                        }
+                    }
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                selectedMode = .verbal
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 12, weight: .semibold))
+                    Text("Нейроотчёт")
+                        .font(.system(size: 13, weight: .semibold))
+                }
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 11)
+                .background {
+                    Capsule().fill(selectedMode == .verbal ? accent.opacity(0.16) : Color.clear)
+                }
+                .overlay {
+                    Capsule().stroke(
+                        AngularGradient(
+                            colors: [
+                                Color(red: 0.96, green: 0.24, blue: 0.27),
+                                Color(red: 1.00, green: 0.78, blue: 0.22),
+                                Color(red: 0.20, green: 0.48, blue: 0.96),
+                                Color(red: 0.58, green: 0.30, blue: 0.88),
+                                Color(red: 0.96, green: 0.24, blue: 0.27)
+                            ],
+                            center: .center,
+                            startAngle: .degrees(neuroGradientRotation),
+                            endAngle: .degrees(neuroGradientRotation + 360)
+                        ),
+                        lineWidth: 1.8
+                    )
+                }
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(4)
+        .glassBackground(in: Capsule(), tint: accent, elevated: false)
     }
 
     private var monthSelector: some View {
@@ -837,5 +906,219 @@ struct ExpenseReportView: View {
                 .minimumScaleFactor(0.75)
         }
         .padding(.vertical, 3)
+    }
+}
+
+
+private struct ReportAnalyticsDetails: View {
+    let expectedExpenses: [Expense]
+    let actualExpenses: [Expense]
+    let selectedMonth: Date
+    let accent: Color
+
+    @State private var selectedForSavings: Set<UUID> = []
+    @State private var selectedImportances: Set<Int> = [1]
+    @State private var didInitializeSelection = false
+
+    private var filteredExpenses: [Expense] {
+        expectedExpenses.filter { selectedImportances.contains($0.importance) }
+    }
+
+    private var selectedTotal: Int64 {
+        filteredExpenses.reduce(Int64(0)) { partial, expense in
+            let (sum, overflow) = partial.addingReportingOverflow(
+                selectedForSavings.contains(expense.id) ? expense.amountCents : 0
+            )
+            if !overflow { return sum }
+            return expense.amountCents >= 0 ? Int64.max : Int64.min
+        }
+    }
+
+    private var statistics: ExpenseReportStatistics {
+        ExpenseReportStatistics(
+            expectedExpenses: expectedExpenses,
+            actualExpenses: actualExpenses,
+            selectedMonth: selectedMonth
+        )
+    }
+
+    private func total(for importance: Int) -> Int64 {
+        expectedExpenses.filter { $0.importance == importance }.reduce(Int64(0)) { partial, expense in
+            let (sum, overflow) = partial.addingReportingOverflow(expense.amountCents)
+            if !overflow { return sum }
+            return expense.amountCents >= 0 ? Int64.max : Int64.min
+        }
+    }
+
+    private func count(for importance: Int) -> Int {
+        expectedExpenses.filter { $0.importance == importance }.count
+    }
+
+    private func importanceTitle(_ importance: Int) -> String {
+        switch importance {
+        case 1: return "Необязательные"
+        case 2: return "Желательные"
+        default: return "Обязательные"
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("АНАЛИТИКА")
+                .font(.system(size: 10, weight: .bold))
+                .tracking(1.4)
+                .foregroundStyle(.secondary)
+
+            VStack(spacing: 0) {
+                ForEach([3, 2, 1], id: \.self) { importance in
+                    HStack(spacing: 10) {
+                        Image(systemName: importance == 3 ? "checkmark.shield.fill" : (importance == 2 ? "calendar" : "minus.circle.fill"))
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(accent)
+                            .frame(width: 34, height: 34)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(importanceTitle(importance))
+                                .font(.system(size: 13, weight: .semibold))
+                            Text("\(count(for: importance)) расходов · важность \(importance)")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text(MoneyFormatter.string(fromCents: total(for: importance)))
+                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                    }
+                    .padding(.vertical, 9)
+                    if importance != 1 { Divider().overlay(.primary.opacity(0.06)) }
+                }
+            }
+            .padding(14)
+            .glassBackground(in: RoundedRectangle(cornerRadius: 19, style: .continuous), tint: accent)
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("ПОТЕНЦИАЛЬНАЯ ЭКОНОМИЯ")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1.3)
+                    .foregroundStyle(.secondary)
+                Text(MoneyFormatter.string(fromCents: selectedTotal))
+                    .font(.system(size: 28, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                Text("Сумма выбранных расходов, от которых можно отказаться. Необязательные расходы выбраны по умолчанию.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(15)
+            .glassBackground(in: RoundedRectangle(cornerRadius: 19, style: .continuous), tint: accent)
+
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Выбрать расходы для экономии")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text("Отметь необязательные или любые другие")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Menu {
+                    ForEach([3, 2, 1], id: \.self) { importance in
+                        Button {
+                            if selectedImportances.contains(importance) {
+                                selectedImportances.remove(importance)
+                            } else {
+                                selectedImportances.insert(importance)
+                            }
+                        } label: {
+                            Label(importanceTitle(importance), systemImage: selectedImportances.contains(importance) ? "checkmark.square.fill" : "square")
+                        }
+                    }
+                    Button("Все уровни важности") { selectedImportances = [1, 2, 3] }
+                } label: {
+                    Text("Фильтры")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(accent)
+                }
+            }
+
+            if filteredExpenses.isEmpty {
+                Text("Нет расходов для выбранных уровней важности.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(16)
+                    .glassBackground(in: RoundedRectangle(cornerRadius: 16, style: .continuous), tint: accent)
+            } else {
+                VStack(spacing: 7) {
+                    ForEach(filteredExpenses.sorted { $0.createdAt > $1.createdAt }) { expense in
+                        Button {
+                            if selectedForSavings.contains(expense.id) {
+                                selectedForSavings.remove(expense.id)
+                            } else {
+                                selectedForSavings.insert(expense.id)
+                            }
+                        } label: {
+                            HStack(spacing: 9) {
+                                Image(systemName: selectedForSavings.contains(expense.id) ? "checkmark.circle.fill" : "circle")
+                                    .font(.system(size: 18, weight: .medium))
+                                    .foregroundStyle(selectedForSavings.contains(expense.id) ? accent : Color.secondary)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(expense.title)
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(.primary)
+                                        .lineLimit(1)
+                                    Text("\(importanceTitle(expense.importance)) · \(expense.category.title)")
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                                Spacer(minLength: 4)
+                                Text(MoneyFormatter.string(fromCents: expense.amountCents))
+                                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.primary)
+                            }
+                            .padding(11)
+                            .glassBackground(in: RoundedRectangle(cornerRadius: 14, style: .continuous), tint: selectedForSavings.contains(expense.id) ? accent : nil, elevated: false)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 7) {
+                Text("СРАВНЕНИЕ ЗА ВЫБРАННЫЙ МЕСЯЦ")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1.2)
+                    .foregroundStyle(.secondary)
+                HStack {
+                    Text("Ожидаемые")
+                    Spacer()
+                    Text(MoneyFormatter.string(fromCents: statistics.expectedTotalCents))
+                        .fontWeight(.semibold)
+                }
+                HStack {
+                    Text("Реальные")
+                    Spacer()
+                    Text(MoneyFormatter.string(fromCents: statistics.actualTotalCents))
+                        .fontWeight(.semibold)
+                }
+                HStack {
+                    Text(statistics.differenceCents > 0 ? "Превышение" : (statistics.differenceCents < 0 ? "Экономия" : "Разница"))
+                    Spacer()
+                    Text(MoneyFormatter.string(fromCents: statistics.differenceCents == Int64.min ? Int64.max : abs(statistics.differenceCents)))
+                        .fontWeight(.bold)
+                        .foregroundStyle(statistics.differenceCents > 0 ? Color.red : (statistics.differenceCents < 0 ? Color.green : Color.secondary))
+                }
+            }
+            .font(.system(size: 12))
+            .padding(14)
+            .glassBackground(in: RoundedRectangle(cornerRadius: 19, style: .continuous), tint: accent)
+        }
+        .onAppear {
+            guard !didInitializeSelection else { return }
+            selectedForSavings = Set(expectedExpenses.filter { $0.importance == 1 }.map(\.id))
+            didInitializeSelection = true
+        }
     }
 }
