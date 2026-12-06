@@ -6,6 +6,7 @@ struct WaveModeSelector: View {
     let accent: Color
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isRevealed = false
     @State private var isTransitioning = false
     @State private var settledMode = false
@@ -60,8 +61,15 @@ struct WaveModeSelector: View {
             settledMode = isNeuro
             outgoingMode = isNeuro
             incomingMode = isNeuro
-            withAnimation(.linear(duration: 5).repeatForever(autoreverses: false)) {
-                gradientRotation = 360
+            if !reduceMotion {
+                startGradientAnimation()
+            }
+        }
+        .onChange(of: reduceMotion) { _, isReduced in
+            if isReduced {
+                gradientRotation = 0
+            } else {
+                startGradientAnimation()
             }
         }
         .onChange(of: isNeuro) { _, newValue in
@@ -70,6 +78,12 @@ struct WaveModeSelector: View {
                 outgoingMode = newValue
                 incomingMode = newValue
             }
+        }
+    }
+
+    private func startGradientAnimation() {
+        withAnimation(.linear(duration: 5).repeatForever(autoreverses: false)) {
+            gradientRotation = 360
         }
     }
 
