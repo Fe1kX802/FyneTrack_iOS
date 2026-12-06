@@ -4,6 +4,7 @@ project_path = ARGV.fetch(0)
 package_url = "https://github.com/Jakubantalik/Libraries.dev"
 package_revision = "a1b5bde2fb00fcecc4143f0f1d516f3bb5e5759a"
 product_name = "DistortionWavesKit"
+source_path = "FyneTrack/WaveModeSelector.swift"
 
 project = Xcodeproj::Project.open(project_path)
 target = project.targets.find { |item| item.name == "FyneTrack" }
@@ -34,5 +35,17 @@ unless target.package_product_dependencies.any? { |dependency| dependency.produc
   target.frameworks_build_phase.files << build_file
 end
 
+source_ref = project.files.find do |file|
+  file.path == source_path || file.real_path.to_s.end_with?("/#{source_path}")
+end
+
+unless source_ref
+  source_ref = project.main_group.new_file(source_path)
+end
+
+unless target.source_build_phase.files_references.include?(source_ref)
+  target.source_build_phase.add_file_reference(source_ref)
+end
+
 project.save
-puts "Linked #{product_name} at #{package_revision} to #{target.name}."
+puts "Linked #{product_name} at #{package_revision} and registered #{source_path}."
