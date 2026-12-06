@@ -157,30 +157,43 @@ struct ContentView: View {
 
     private var topBar: some View {
         VStack(spacing: 11) {
-            HStack(spacing: 10) {
-                Button {
-                    activeSheet = SheetRoute(.settings)
-                } label: {
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 18, weight: .semibold))
-                        .frame(width: 44, height: 44)
-                        .glassBackground(in: Circle(), tint: store.settings.gradientPreset.accent)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Настройки")
+            ZStack {
+                HStack(spacing: 10) {
+                    Button {
+                        activeSheet = SheetRoute(.settings)
+                    } label: {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 18, weight: .semibold))
+                            .frame(width: 44, height: 44)
+                            .glassBackground(in: Circle(), tint: store.settings.gradientPreset.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Настройки")
 
-                Button {
-                    activeSheet = SheetRoute(.analytics)
-                } label: {
-                    Image(systemName: "info.circle")
-                        .font(.system(size: 18, weight: .semibold))
-                        .frame(width: 44, height: 44)
-                        .glassBackground(in: Circle(), tint: store.settings.gradientPreset.accent)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Отчёты")
+                    Button {
+                        activeSheet = SheetRoute(.analytics)
+                    } label: {
+                        Image(systemName: "info.circle")
+                            .font(.system(size: 18, weight: .semibold))
+                            .frame(width: 44, height: 44)
+                            .glassBackground(in: Circle(), tint: store.settings.gradientPreset.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Отчёты")
 
-                Spacer(minLength: 0)
+                    Spacer(minLength: 0)
+
+                    Button {
+                        activeSheet = SheetRoute(.editor(nil, isActual: showActualExpenses))
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 19, weight: .semibold))
+                            .frame(width: 44, height: 44)
+                            .glassBackground(in: Circle(), tint: store.settings.gradientPreset.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Добавить расход")
+                }
 
                 Text("ƒyneTrack")
                     .font(.system(size: 17, weight: .semibold, design: .rounded))
@@ -201,19 +214,6 @@ struct ContentView: View {
                             }
                         }
                     }
-
-                Spacer(minLength: 0)
-
-                Button {
-                    activeSheet = SheetRoute(.editor(nil, isActual: showActualExpenses))
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 19, weight: .semibold))
-                        .frame(width: 44, height: 44)
-                        .glassBackground(in: Circle(), tint: store.settings.gradientPreset.accent)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Добавить расход")
             }
 
             HStack(spacing: 5) {
