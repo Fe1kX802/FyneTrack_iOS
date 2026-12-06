@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UserNotifications
 
 struct SettingsView: View {
     @EnvironmentObject private var store: AppStore
@@ -636,8 +637,18 @@ private struct DeveloperModeView: View {
             .padding(.horizontal, 18)
             .padding(.vertical, 12)
         }
-        .onAppear {
-            snapshotText = diagnostics.snapshot(store: store)
+        .task {
+            let settings = await UNUserNotificationCenter.current().notificationSettings()
+            let authorization: String
+            switch settings.authorizationStatus {
+            case .notDetermined: authorization = "notDetermined"
+            case .denied: authorization = "denied"
+            case .authorized: authorization = "authorized"
+            case .provisional: authorization = "provisional"
+            case .ephemeral: authorization = "ephemeral"
+            @unknown default: authorization = "unknown"
+            }
+            snapshotText = diagnostics.snapshot(store: store) + "\\nNotification authorization: \\(authorization)"
         }
     }
 }
