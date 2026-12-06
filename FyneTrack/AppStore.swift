@@ -218,6 +218,8 @@ final class DeveloperDiagnostics: ObservableObject {
         Qwen state: \(modelState)
         Qwen model file: \(modelSize.map { "present (\($0) bytes)" } ?? "not found")
         App uptime: \(Int(ProcessInfo.processInfo.systemUptime)) seconds
+        Low Power Mode: \(ProcessInfo.processInfo.isLowPowerModeEnabled)
+        Thermal state: \(ProcessInfo.processInfo.thermalState)
         """
     }
 
