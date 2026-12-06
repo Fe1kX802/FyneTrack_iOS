@@ -354,6 +354,10 @@ struct SettingsView: View {
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(store.settings.gradientPreset.accent)
+                    Button("Выключить режим разработчика", role: .destructive) {
+                        updateSettings { $0.developerModeEnabled = false }
+                    }
+                    .font(.system(size: 12, weight: .medium))
                 } else {
                     Text("Раздел станет доступен после активации.")
                         .font(.system(size: 11, weight: .medium))
