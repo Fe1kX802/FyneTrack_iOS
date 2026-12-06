@@ -21,7 +21,7 @@ if ! ruby -e 'require "rubygems"; exit(Gem::Version.new(RUBY_VERSION) >= Gem::Ve
 fi
 
 if ! ruby -e 'require "xcodeproj"' >/dev/null 2>&1; then
-  gem install xcodeproj -v 1.28.1 --no-document
+  gem install --user-install xcodeproj -v 1.28.1 --no-document
 fi
 
 rm -rf "$PROJECT_DIR"
