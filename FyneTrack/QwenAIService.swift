@@ -387,7 +387,7 @@ enum QwenFinancialReportGenerator {
             DeveloperDiagnostics.shared.record("Qwen", "Financial report inference completed")
             return report
         } catch {
-            DeveloperDiagnostics.shared.record("Qwen", "Financial report inference failed (\\(type(of: error)))")
+            DeveloperDiagnostics.shared.record("Qwen", "Financial report inference failed (\(type(of: error)))")
             throw error
         }
     }
