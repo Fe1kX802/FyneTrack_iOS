@@ -17,9 +17,26 @@ final class QwenModelManager: NSObject, ObservableObject, @preconcurrency URLSes
         case verifying
         case ready
         case failed(String)
+
+        var diagnosticLabel: String {
+            switch self {
+            case .checking: return "checking"
+            case .notDownloaded: return "notDownloaded"
+            case .downloading(_): return "downloading"
+            case .cancelling: return "cancelling"
+            case .verifying: return "verifying"
+            case .ready: return "ready"
+            case .failed(_): return "failed"
+            }
+        }
     }
 
-    @Published private(set) var state: State = .checking
+    @Published private(set) var state: State = .checking {
+        didSet {
+            guard oldValue.diagnosticLabel != state.diagnosticLabel else { return }
+            DeveloperDiagnostics.shared.record("Qwen", "Model state: \(state.diagnosticLabel)")
+        }
+    }
 
     static let modelFileName = "Qwen3-0.6B-Q8_0.gguf"
     static let approximateSize = "639 МБ"
@@ -364,10 +381,18 @@ enum QwenFinancialReportGenerator {
         statistics: ExpenseReportStatistics,
         modelURL: URL
     ) async throws -> FinancialReport {
-        let prompt = try makePrompt(statistics: statistics)
-        let raw = try await LlamaInferenceEngine.shared.generate(prompt: prompt, modelURL: modelURL)
-        let decoded = FinancialReport.decodeOrUsePlainText(raw)
-        return decoded.validated(using: statistics)
+        await MainActor.run { DeveloperDiagnostics.shared.record("Qwen", "Financial report inference started") }
+        do {
+            let prompt = try makePrompt(statistics: statistics)
+            let raw = try await LlamaInferenceEngine.shared.generate(prompt: prompt, modelURL: modelURL)
+            let decoded = FinancialReport.decodeOrUsePlainText(raw)
+            let report = decoded.validated(using: statistics)
+            await MainActor.run { DeveloperDiagnostics.shared.record("Qwen", "Financial report inference completed") }
+            return report
+        } catch {
+            await MainActor.run { DeveloperDiagnostics.shared.record("Qwen", "Financial report inference failed (\(type(of: error)))") }
+            throw error
+        }
     }
 
     private static func makePrompt(statistics: ExpenseReportStatistics) throws -> String {

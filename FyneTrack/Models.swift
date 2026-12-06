@@ -287,6 +287,7 @@ struct AppSettings: Codable, Equatable {
     
     var debugPremiumEnabled = false
     var bankConnectionEnabled = false
+    var developerModeEnabled = false
     var categories: [ExpenseCategory] = ExpenseCategory.defaultCategories
 
     private enum CodingKeys: String, CodingKey {
@@ -299,6 +300,7 @@ struct AppSettings: Codable, Equatable {
         case currency
         case debugPremiumEnabled
         case bankConnectionEnabled
+        case developerModeEnabled
         case categories
     }
 
@@ -315,6 +317,7 @@ struct AppSettings: Codable, Equatable {
         currency = try container.decodeIfPresent(AppCurrency.self, forKey: .currency) ?? .RUB
         debugPremiumEnabled = try container.decodeIfPresent(Bool.self, forKey: .debugPremiumEnabled) ?? false
         bankConnectionEnabled = try container.decodeIfPresent(Bool.self, forKey: .bankConnectionEnabled) ?? false
+        developerModeEnabled = try container.decodeIfPresent(Bool.self, forKey: .developerModeEnabled) ?? false
         categories = try container.decodeIfPresent([ExpenseCategory].self, forKey: .categories) ?? ExpenseCategory.defaultCategories
         if categories.isEmpty { categories = ExpenseCategory.defaultCategories }
     }
