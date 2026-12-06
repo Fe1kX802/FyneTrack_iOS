@@ -17,9 +17,23 @@ final class QwenModelManager: NSObject, ObservableObject, @preconcurrency URLSes
         case verifying
         case ready
         case failed(String)
+
+        var diagnosticLabel: String {
+            switch self {
+            case .checking: return "checking"
+            case .notDownloaded: return "notDownloaded"
+            case .downloading: return "downloading"
+            case .cancelling: return "cancelling"
+            case .verifying: return "verifying"
+            case .ready: return "ready"
+            case .failed: return "failed"
+            }
+        }
     }
 
-    @Published private(set) var state: State = .checking
+    @Published private(set) var state: State = .checking {
+        didSet { DeveloperDiagnostics.shared.record("Qwen", "Model state: \\(state.diagnosticLabel)") }
+    }
 
     static let modelFileName = "Qwen3-0.6B-Q8_0.gguf"
     static let approximateSize = "639 МБ"
