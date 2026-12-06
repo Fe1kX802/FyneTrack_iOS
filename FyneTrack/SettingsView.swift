@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct SettingsView: View {
     @EnvironmentObject private var store: AppStore
@@ -7,6 +8,7 @@ struct SettingsView: View {
 
     var onClose: (() -> Void)? = nil
     @State private var showCategoryManager = false
+    @State private var showDeveloperConsole = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,6 +33,7 @@ struct SettingsView: View {
                     currencySection
                     notificationSection
                     premiumDebugSection
+                    developerModeSection
                     signature
                 }
                 .padding(.horizontal, 18)
@@ -42,6 +45,12 @@ struct SettingsView: View {
             CategoryManagerView()
                 .environmentObject(store)
                 .presentationDetents([.medium, .large])
+                .presentationBackground(.clear)
+        }
+        .sheet(isPresented: $showDeveloperConsole) {
+            DeveloperModeView()
+                .environmentObject(store)
+                .presentationDetents([.large])
                 .presentationBackground(.clear)
         }
     }
@@ -322,7 +331,38 @@ struct SettingsView: View {
         }
     }
 
-    private var signature: some View {
+
+    private var developerModeSection: some View {
+        settingsCard {
+            VStack(alignment: .leading, spacing: 11) {
+                settingHeading("Режим разработчика", subtitle: "Техническая информация и диагностическая консоль")
+                Text(store.settings.developerModeEnabled
+                     ? "Режим разработчика активирован."
+                     : "Для включения введи 5534078 и выбери важность 3 в новом расходе. Запись не будет сохранена.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if store.settings.developerModeEnabled {
+                    Button {
+                        showDeveloperConsole = true
+                    } label: {
+                        Label("Открыть режим разработчика", systemImage: "terminal")
+                            .font(.system(size: 14, weight: .semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(store.settings.gradientPreset.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(store.settings.gradientPreset.accent)
+                } else {
+                    Text("Раздел станет доступен после активации.")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+        }
+    }
+\n    private var signature: some View {
         HStack(spacing: 4) {
             Text("made by")
                 .foregroundStyle(.secondary)
@@ -497,5 +537,102 @@ private struct CategoryManagerView: View {
         var updated = store.settings
         updated.categories.removeAll { $0.id == category.id }
         store.updateSettings(updated)
+    }
+}
+
+
+private struct DeveloperModeView: View {
+    @EnvironmentObject private var store: AppStore
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var diagnostics = DeveloperDiagnostics.shared
+    @State private var snapshotText = ""
+
+    private var exportText: String {
+        snapshotText + "\n\nConsole:\n" + diagnostics.entries.joined(separator: "\n")
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Режим разработчика")
+                    .font(.system(size: 19, weight: .bold, design: .rounded))
+                Spacer()
+                Button("Готово") { dismiss() }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(store.settings.gradientPreset.accent)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
+
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Техническая информация")
+                        .font(.system(size: 15, weight: .semibold))
+                    Text(snapshotText)
+                        .font(.system(size: 10, design: .monospaced))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .glassBackground(in: RoundedRectangle(cornerRadius: 15, style: .continuous), tint: store.settings.gradientPreset.accent)
+
+                    HStack {
+                        Text("Консоль")
+                            .font(.system(size: 15, weight: .semibold))
+                        Spacer()
+                        Text("\(diagnostics.entries.count) записей")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        if diagnostics.entries.isEmpty {
+                            Text("Записей пока нет.")
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                        } else {
+                            ForEach(Array(diagnostics.entries.enumerated()), id: \.offset) { item in
+                                Text(item.element)
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                    }
+                    .padding(12)
+                    .glassBackground(in: RoundedRectangle(cornerRadius: 15, style: .continuous), tint: store.settings.gradientPreset.accent)
+                }
+                .padding(.horizontal, 18)
+                .padding(.bottom, 18)
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    UIPasteboard.general.string = exportText
+                } label: {
+                    Label("Скопировать консоль", systemImage: "doc.on.doc")
+                        .font(.system(size: 13, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 13)
+                        .background(store.settings.gradientPreset.accent, in: Capsule())
+                        .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+
+                Button(role: .destructive) {
+                    diagnostics.clear()
+                } label: {
+                    Text("Очистить")
+                        .font(.system(size: 13, weight: .semibold))
+                        .padding(.horizontal, 17)
+                        .padding(.vertical, 13)
+                        .background(Color.red.opacity(0.10), in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+        }
+        .onAppear {
+            snapshotText = diagnostics.snapshot(store: store)
+        }
     }
 }
