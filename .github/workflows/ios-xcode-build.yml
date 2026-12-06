@@ -64,7 +64,7 @@ jobs:
             -project "$PROJECT" \
             -scheme FyneTrack \
             -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath "$RUNNER_TEMP/FyneTrackDerivedData" \
             CODE_SIGNING_ALLOWED=NO \
             build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
@@ -78,9 +78,9 @@ jobs:
               FyneTrack.xcodeproj FyneTrack scripts README.md PROJECT_CONTEXT.md \
               CHANGELOG.md TECHNICAL_DOCUMENTATION_RU_EN.md SYNC_ARCHITECTURE.md .gitignore
           fi
-          APP="$RUNNER_TEMP/FyneTrackDerivedData/Build/Products/Debug-iphonesimulator/FyneTrack.app"
+          APP="$RUNNER_TEMP/FyneTrackDerivedData/Build/Products/Debug-iphoneos/FyneTrack.app"
           if [ -d "$APP" ]; then
-            ditto -c -k --sequesterRsrc --keepParent "$APP" dist/FyneTrack-iOS-Simulator.app.zip
+            ditto -c -k --sequesterRsrc --keepParent "$APP" dist/FyneTrack-iOS-Device.app.zip
           fi
           if [ -f "$RUNNER_TEMP/xcodebuild.log" ]; then
             cp "$RUNNER_TEMP/xcodebuild.log" dist/xcodebuild.log
