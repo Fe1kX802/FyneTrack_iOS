@@ -22,11 +22,11 @@ final class QwenModelManager: NSObject, ObservableObject, @preconcurrency URLSes
             switch self {
             case .checking: return "checking"
             case .notDownloaded: return "notDownloaded"
-            case .downloading: return "downloading"
+            case .downloading(_): return "downloading"
             case .cancelling: return "cancelling"
             case .verifying: return "verifying"
             case .ready: return "ready"
-            case .failed: return "failed"
+            case .failed(_): return "failed"
             }
         }
     }
@@ -378,16 +378,16 @@ enum QwenFinancialReportGenerator {
         statistics: ExpenseReportStatistics,
         modelURL: URL
     ) async throws -> FinancialReport {
-        DeveloperDiagnostics.shared.record("Qwen", "Financial report inference started")
+        await MainActor.run { DeveloperDiagnostics.shared.record("Qwen", "Financial report inference started") }
         do {
             let prompt = try makePrompt(statistics: statistics)
             let raw = try await LlamaInferenceEngine.shared.generate(prompt: prompt, modelURL: modelURL)
             let decoded = FinancialReport.decodeOrUsePlainText(raw)
             let report = decoded.validated(using: statistics)
-            DeveloperDiagnostics.shared.record("Qwen", "Financial report inference completed")
+            await MainActor.run { DeveloperDiagnostics.shared.record("Qwen", "Financial report inference completed") }
             return report
         } catch {
-            DeveloperDiagnostics.shared.record("Qwen", "Financial report inference failed (\(type(of: error)))")
+            await MainActor.run { DeveloperDiagnostics.shared.record("Qwen", "Financial report inference failed (\(type(of: error)))") }
             throw error
         }
     }
