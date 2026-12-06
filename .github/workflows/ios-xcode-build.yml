@@ -1,0 +1,86 @@
+name: iOS Xcode project build
+
+on:
+  push:
+    branches:
+      - automation/ios-project-build-2026-12-07
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          echo "Available Xcode installations:"
+          ls -d /Applications/Xcode*.app 2>/dev/null || true
+          XCODE_APP="$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$XCODE_APP" ]; then
+            echo "Xcode installation not found on runner"
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          xcodebuild -version
+
+      - name: Extract Xcode project
+        run: |
+          test -f FyneTrack.xcodeproj.zip
+          unzip -q FyneTrack.xcodeproj.zip -d .
+          PROJECT="$(find . -maxdepth 4 -name '*.xcodeproj' -print -quit)"
+          if [ -z "$PROJECT" ]; then
+            echo "FyneTrack.xcodeproj was not found after extraction"
+            find . -maxdepth 4 -type d -print
+            exit 1
+          fi
+          echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
+          echo "Project: $PROJECT"
+          xcodebuild -list -project "$PROJECT"
+
+      - name: Resolve Swift packages
+        run: |
+          xcodebuild -resolvePackageDependencies -project "$PROJECT" -scheme FyneTrack
+
+      - name: Build for iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project "$PROJECT" \
+            -scheme FyneTrack \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/FyneTrackDerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
+
+      - name: Package Xcode project and simulator app
+        if: always()
+        run: |
+          mkdir -p dist
+          PROJECT_DIR="$(dirname "$PROJECT")"
+          PROJECT_NAME="$(basename "$PROJECT")"
+          zip -qr dist/FyneTrack-iOS-Xcode-Project.zip "$PROJECT_DIR" FyneTrack README.md PROJECT_CONTEXT.md CHANGELOG.md TECHNICAL_DOCUMENTATION_RU_EN.md SYNC_ARCHITECTURE.md .gitignore 2>/dev/null || true
+          APP="$RUNNER_TEMP/FyneTrackDerivedData/Build/Products/Debug-iphonesimulator/FyneTrack.app"
+          if [ -d "$APP" ]; then
+            ditto -c -k --sequesterRsrc --keepParent "$APP" dist/FyneTrack-iOS-Simulator.app.zip
+          fi
+          if [ -f "$RUNNER_TEMP/xcodebuild.log" ]; then
+            cp "$RUNNER_TEMP/xcodebuild.log" dist/xcodebuild.log
+          fi
+          xcodebuild -version > dist/xcode-version.txt 2>&1 || true
+          ls -lah dist
+
+      - name: Upload build artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FyneTrack-iOS-Xcode-Build
+          path: dist/
+          if-no-files-found: warn
+          retention-days: 14
