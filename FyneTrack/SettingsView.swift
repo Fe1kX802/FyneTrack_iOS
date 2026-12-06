@@ -339,7 +339,7 @@ struct SettingsView: View {
                 settingHeading("Режим разработчика", subtitle: "Техническая информация и диагностическая консоль")
                 Text(store.settings.developerModeEnabled
                      ? "Режим разработчика активирован."
-                     : "Для включения введи 5534078 и выбери важность 3 в новом расходе. Запись не будет сохранена.")
+                     : "Раздел доступен после активации режима в редакторе нового расхода.")
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
