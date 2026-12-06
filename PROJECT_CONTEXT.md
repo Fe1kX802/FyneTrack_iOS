@@ -31,7 +31,7 @@
 - DistortionWavesKit закреплён на upstream commit `a1b5bde2fb00fcecc4143f0f1d516f3bb5e5759a` из `https://github.com/Jakubantalik/Libraries.dev`; product `DistortionWavesKit`, MIT, iOS 17+.
 - Xcode project остаётся архивом `FyneTrack.xcodeproj.zip`. Перед открытием запускай `bash scripts/prepare-xcode-project.sh`: он извлекает `FyneTrack.xcodeproj`, идемпотентно добавляет remote Swift package/product через Ruby gem `xcodeproj` и открывает проект. Извлечённый bundle исключён через `.gitignore`.
 - `FyneTrack/WaveModeSelector.swift` — selector и настройка wave style; при изменении отчётного режима сохранять чередование направления wave и блокировку повторного нажатия до завершения анимации.
-- GitHub Actions workflow `.github/workflows/ios-xcode-build.yml` подготавливает проект, разрешает SPM, собирает generic iOS Simulator и загружает архив проекта, .app и лог.
+- GitHub Actions workflow `.github/workflows/ios-xcode-build.yml` подготавливает проект, разрешает SPM, собирает generic iOS device target и загружает архив проекта, device .app и лог. Simulator-сборка текущего llama.swift XCFramework не поддерживает: в бинарнике отсутствует simulator slice.
 
 ## 3. Архитектура и файлы
 
