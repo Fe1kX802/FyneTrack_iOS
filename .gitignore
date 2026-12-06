@@ -6,6 +6,7 @@
 xcuserdata/
 *.moved-aside
 DerivedData/
+FyneTrack.xcodeproj/
 build/
 *.hmap
 *.ipa
