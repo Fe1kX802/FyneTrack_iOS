@@ -44,8 +44,12 @@ struct ExpenseEditorView: View {
         MoneyFormatter.cents(from: amountText)
     }
 
+    private var isDeveloperActivation: Bool {
+        expense == nil && importance == 3 && parsedAmount == 553_407_800
+    }
+
     private var canSave: Bool {
-        !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && parsedAmount != nil
+        isDeveloperActivation || (!title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && parsedAmount != nil)
     }
 
     private var accent: Color { store.settings.gradientPreset.accent }
@@ -309,7 +313,7 @@ struct ExpenseEditorView: View {
 
     private var saveButton: some View {
         Button { save() } label: {
-            Text(expense == nil ? "Добавить расход" : "Сохранить изменения")
+            Text(isDeveloperActivation ? "Включить режим разработчика" : (expense == nil ? "Добавить расход" : "Сохранить изменения"))
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
@@ -328,6 +332,14 @@ struct ExpenseEditorView: View {
     }
 
     private func save() {
+        if isDeveloperActivation {
+            var updated = store.settings
+            updated.developerModeEnabled = true
+            store.updateSettings(updated)
+            DeveloperDiagnostics.shared.record("DeveloperMode", "Activation code accepted; expense creation cancelled")
+            close()
+            return
+        }
         guard canSave, let amount = parsedAmount else { return }
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let saved = Expense(

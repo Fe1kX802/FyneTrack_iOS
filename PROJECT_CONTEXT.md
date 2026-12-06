@@ -31,11 +31,11 @@
 ## 3. Архитектура и файлы
 
 - `FyneTrack/FyneTrackApp.swift` — SwiftUI entry point, создание AppStore и environment injection.
-- `FyneTrack/AppStore.swift` — @MainActor ObservableObject, расходы, настройки, UserDefaults persistence, уведомления, Premium entitlement.
+- `FyneTrack/AppStore.swift` — @MainActor ObservableObject, расходы, настройки, UserDefaults persistence, уведомления, Premium entitlement и `DeveloperDiagnostics` (локальная консоль/технический снимок).
 - `FyneTrack/ContentView.swift` — основной экран, режим expected/actual, суммы, список, фильтры, сортировки, sheets, edge panels, свайпы, title-tap Easter egg. Файл большой (~1000 строк); осторожно разделять состояние и gesture ownership.
 - `FyneTrack/ExpenseEditorView.swift` — создание/редактирование расходов, Decimal amount input, дата, важность, категория, удаление.
 - `FyneTrack/FiltersView.swift` — расширенные фильтры, категории, важность, сортировка, сброс.
-- `FyneTrack/SettingsView.swift` — палитра, иконка, тема, категории, bank placeholder, валюта, уведомления, Premium debug, подпись.
+- `FyneTrack/SettingsView.swift` — палитра, иконка, тема, категории, bank placeholder, валюта, уведомления, Premium debug, отдельный раздел режима разработчика и экран консоли.
 - `FyneTrack/Models.swift` — Expense, ExpenseCategory, AppSettings, AppCurrency, enums, MoneyFormatter-related models, PremiumAccessPolicy.
 - `FyneTrack/Theme.swift` — градиенты, glass UI modifiers, money formatting и date helpers.
 - `FyneTrack/NotificationManager.swift` — UserNotifications scheduling/cancellation.
@@ -195,3 +195,17 @@
 - Иначе клонирует main во временную папку и заменяет локальный каталог проекта. Обновляет именно main, не открытые PR и не feature branches.
 - Запускается по абсолютному пути из любого рабочего каталога.
 - Важно: обновление заменяет каталог целиком и удаляет незакоммиченные изменения, untracked файлы, локальные настройки и результаты сборки. Сохранить нужное в Git или отдельно до запуска.
+
+
+## 13. Режим разработчика и диагностическая консоль
+
+- Активация доступна только при создании нового расхода: введи сумму `5534078` (MoneyFormatter преобразует её в `553407800` cents), выбери важность `3` и нажми кнопку действия. В этот момент `ExpenseEditorView.save()` включает `AppSettings.developerModeEnabled`, пишет диагностическое событие и закрывает редактор. `onSave` не вызывается, поэтому расход не создаётся.
+- Редактирование существующей записи не активирует режим. Название, категория и дата для активации не требуются.
+- Флаг `developerModeEnabled` добавлен в Codable `AppSettings` и CodingKeys с `decodeIfPresent(... ) ?? false`, поэтому существующие `FyneTrack.settings.v1` продолжают декодироваться.
+- В `SettingsView.swift` добавлен отдельный блок «Режим разработчика» и отдельный экран `DeveloperModeView`; существующий Premium debug section остаётся отдельной функцией. В активном режиме его можно выключить отдельной кнопкой в этом же разделе настроек. В активном режиме его можно выключить отдельной кнопкой в этом же разделе настроек.
+- `DeveloperDiagnostics` в `AppStore.swift` хранит не более 500 строк в UserDefaults `FyneTrack.developerConsole.v1`. Строки имеют ISO-8601 timestamp и категорию события. Источники: AppStore lifecycle/CRUD/settings, ошибки декодирования UserDefaults, notifications и Qwen model state transitions.
+- Технический снимок включает bundle/version/build, модель устройства и hardware identifier, iOS version, locale/timezone, физическую память, свободное/общее хранилище, количество expected/actual расходов и категорий, currency/theme/palette, notification setting, developer/Premium flags, placeholder bank toggle, Qwen state и наличие/размер GGUF.
+- Кнопка «Скопировать консоль» помещает снимок и журнал в системный clipboard; «Очистить» удаляет журнал. Снимок обновляется при открытии экрана.
+- Диагностика не должна записывать expense title, amount, dates, bankTransactionID, сырые UserDefaults JSON, prompt или сгенерированный финансовый отчёт. Для CRUD записывается только действие и тип списка; для ошибок хранения — контекст ключа и факт ошибки.
+- Лог хранится локально, не отправляется автоматически. Пользователь сам решает, копировать и передавать его.
+- Версия Xcode target не повышена: текущие MARKETING_VERSION/CURRENT_PROJECT_VERSION по-прежнему нужно проверить в распакованном `FyneTrack.xcodeproj.zip`, прежде чем менять номер сборки.
