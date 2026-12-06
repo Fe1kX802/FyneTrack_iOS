@@ -218,6 +218,7 @@ struct ExpenseReportView: View {
     let isPremium: Bool
     let gradientPreset: GradientPreset
     let accent: Color
+    var onClose: (() -> Void)? = nil
 
     @State private var selectedMode: ExpenseReportMode = .statistics
     @State private var neuroGradientRotation = 0.0
@@ -278,7 +279,9 @@ struct ExpenseReportView: View {
                     Text("Отчёт по расходам")
                         .font(.system(size: 20, weight: .bold, design: .rounded))
                     Spacer()
-                    Button("Готово") { dismiss() }
+                    Button("Готово") {
+                        if let onClose { onClose() } else { dismiss() }
+                    }
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(accent)
                 }
