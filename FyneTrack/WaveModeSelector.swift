@@ -55,6 +55,7 @@ struct WaveModeSelector: View {
             }
         }
         .frame(height: 58)
+        .frame(maxWidth: .infinity)
         .onAppear {
             settledMode = isNeuro
             outgoingMode = isNeuro
