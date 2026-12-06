@@ -180,6 +180,7 @@ final class DeveloperDiagnostics: ObservableObject {
         let info = Bundle.main.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "unknown"
         let build = info["CFBundleVersion"] as? String ?? "unknown"
+        let minimumOS = info["MinimumOSVersion"] as? String ?? "unknown"
         let device = UIDevice.current
         let hardware = hardwareIdentifier()
         let fileManager = FileManager.default
@@ -195,6 +196,7 @@ final class DeveloperDiagnostics: ObservableObject {
         return """
         FyneTrack diagnostic snapshot
         App: \(version) (build \(build))
+        Minimum iOS: \(minimumOS)
         Bundle: \(Bundle.main.bundleIdentifier ?? "unknown")
         Device: \(device.model) / \(hardware)
         OS: \(device.systemName) \(device.systemVersion)
@@ -222,8 +224,9 @@ final class DeveloperDiagnostics: ObservableObject {
     private func hardwareIdentifier() -> String {
         var systemInfo = utsname()
         uname(&systemInfo)
+        let machineCapacity = MemoryLayout.size(ofValue: systemInfo.machine)
         return withUnsafePointer(to: &systemInfo.machine) {
-            $0.withMemoryRebound(to: CChar.self, capacity: MemoryLayout.size(ofValue: systemInfo.machine)) {
+            $0.withMemoryRebound(to: CChar.self, capacity: machineCapacity) {
                 String(cString: $0)
             }
         }
