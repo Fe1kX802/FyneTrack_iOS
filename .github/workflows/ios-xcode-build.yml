@@ -4,10 +4,15 @@ on:
   push:
     branches:
       - main
+      - 'feature/**'
     paths:
       - 'FyneTrack.xcodeproj.zip'
       - 'FyneTrack/**'
+      - 'scripts/**'
       - '.github/workflows/ios-xcode-build.yml'
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -33,19 +38,12 @@ jobs:
           sudo xcode-select -s "$XCODE_APP/Contents/Developer"
           xcodebuild -version
 
-      - name: Extract Xcode project
+      - name: Prepare project and link DistortionWavesKit
         run: |
-          test -f FyneTrack.xcodeproj.zip
-          unzip -q FyneTrack.xcodeproj.zip -d .
-          PROJECT="$(find . -maxdepth 4 -name '*.xcodeproj' -print -quit)"
-          if [ -z "$PROJECT" ]; then
-            echo "FyneTrack.xcodeproj was not found after extraction"
-            find . -maxdepth 4 -type d -print
-            exit 1
-          fi
-          echo "PROJECT=$PROJECT" >> "$GITHUB_ENV"
-          echo "Project: $PROJECT"
-          xcodebuild -list -project "$PROJECT"
+          gem install xcodeproj -v 1.28.1 --no-document
+          bash scripts/prepare-xcode-project.sh --no-open
+          echo "PROJECT=FyneTrack.xcodeproj" >> "$GITHUB_ENV"
+          xcodebuild -list -project FyneTrack.xcodeproj
 
       - name: Resolve Swift packages
         run: |
@@ -67,8 +65,11 @@ jobs:
         if: always()
         run: |
           mkdir -p dist
-          PROJECT_DIR="$(dirname "$PROJECT")"
-          zip -qr dist/FyneTrack-iOS-Xcode-Project.zip "$PROJECT_DIR" FyneTrack README.md PROJECT_CONTEXT.md CHANGELOG.md TECHNICAL_DOCUMENTATION_RU_EN.md SYNC_ARCHITECTURE.md .gitignore 2>/dev/null || true
+          if [ -d FyneTrack.xcodeproj ]; then
+            zip -qr dist/FyneTrack-iOS-Xcode-Project.zip \
+              FyneTrack.xcodeproj FyneTrack scripts README.md PROJECT_CONTEXT.md \
+              CHANGELOG.md TECHNICAL_DOCUMENTATION_RU_EN.md SYNC_ARCHITECTURE.md .gitignore
+          fi
           APP="$RUNNER_TEMP/FyneTrackDerivedData/Build/Products/Debug-iphonesimulator/FyneTrack.app"
           if [ -d "$APP" ]; then
             ditto -c -k --sequesterRsrc --keepParent "$APP" dist/FyneTrack-iOS-Simulator.app.zip
