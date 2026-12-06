@@ -305,12 +305,16 @@ struct ExpenseReportView: View {
                                         accent: accent
                                     )
                                 }
+                                .transition(.opacity.combined(with: .scale(scale: 0.985)))
                             } else if isPremium {
                                 verbalReportContent
+                                    .transition(.opacity.combined(with: .scale(scale: 0.985)))
                             } else {
                                 premiumNeuroReportPlaceholder
+                                    .transition(.opacity.combined(with: .scale(scale: 0.985)))
                             }
                         }
+                        .animation(.snappy(duration: 0.32), value: selectedMode)
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 7)
@@ -318,6 +322,7 @@ struct ExpenseReportView: View {
                 }
             }
         }
+        .sensoryFeedback(.selection, trigger: selectedMode)
         .onChange(of: selectedMonth) { _, _ in
             generatedReport = nil
             generationError = nil
