@@ -15,7 +15,7 @@ if ! command -v ruby >/dev/null 2>&1 || ! command -v gem >/dev/null 2>&1; then
   exit 1
 fi
 
-if ! ruby -e 'exit(RUBY_VERSION >= "2.6" ? 0 : 1)'; then
+if ! ruby -e 'require "rubygems"; exit(Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("2.6") ? 0 : 1)'; then
   echo "Ruby 2.6 or newer is required. Install a newer Ruby (for example: brew install ruby)." >&2
   exit 1
 fi
