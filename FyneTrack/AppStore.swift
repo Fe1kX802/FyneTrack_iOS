@@ -84,6 +84,7 @@ final class AppStore: ObservableObject {
     }
 
     func setNotificationsEnabled(_ enabled: Bool) {
+        DeveloperDiagnostics.shared.record("Notifications", enabled ? "Notification permission request started" : "Notifications disabled by user")
         guard enabled else {
             settings.notificationsEnabled = false
             persistSettings()
@@ -94,6 +95,7 @@ final class AppStore: ObservableObject {
         notificationManager.requestAuthorization { [weak self] granted in
             DispatchQueue.main.async {
                 guard let self else { return }
+                DeveloperDiagnostics.shared.record("Notifications", granted ? "Notification permission granted" : "Notification permission denied")
                 self.settings.notificationsEnabled = granted
                 self.persistSettings()
                 self.refreshNotifications()
@@ -102,6 +104,7 @@ final class AppStore: ObservableObject {
     }
 
     func refreshNotifications() {
+        DeveloperDiagnostics.shared.record("Notifications", "Reminder refresh requested; enabled=\(settings.notificationsEnabled)")
         if settings.notificationsEnabled {
             notificationManager.schedule(expenses: expenses, settings: settings)
         } else {
