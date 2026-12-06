@@ -67,6 +67,7 @@ final class AppStore: ObservableObject {
     }
 
     func updateSettings(_ updated: AppSettings) {
+        DeveloperDiagnostics.shared.record("Settings", "Application settings updated")
         if settings.developerModeEnabled != updated.developerModeEnabled { DeveloperDiagnostics.shared.record("DeveloperMode", updated.developerModeEnabled ? "Developer mode enabled" : "Developer mode disabled") }
         var safe = updated
         safe.notificationDays = min(max(safe.notificationDays, 1), 21)
