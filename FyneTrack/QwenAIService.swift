@@ -378,10 +378,18 @@ enum QwenFinancialReportGenerator {
         statistics: ExpenseReportStatistics,
         modelURL: URL
     ) async throws -> FinancialReport {
-        let prompt = try makePrompt(statistics: statistics)
-        let raw = try await LlamaInferenceEngine.shared.generate(prompt: prompt, modelURL: modelURL)
-        let decoded = FinancialReport.decodeOrUsePlainText(raw)
-        return decoded.validated(using: statistics)
+        DeveloperDiagnostics.shared.record("Qwen", "Financial report inference started")
+        do {
+            let prompt = try makePrompt(statistics: statistics)
+            let raw = try await LlamaInferenceEngine.shared.generate(prompt: prompt, modelURL: modelURL)
+            let decoded = FinancialReport.decodeOrUsePlainText(raw)
+            let report = decoded.validated(using: statistics)
+            DeveloperDiagnostics.shared.record("Qwen", "Financial report inference completed")
+            return report
+        } catch {
+            DeveloperDiagnostics.shared.record("Qwen", "Financial report inference failed (\\(type(of: error)))")
+            throw error
+        }
     }
 
     private static func makePrompt(statistics: ExpenseReportStatistics) throws -> String {
