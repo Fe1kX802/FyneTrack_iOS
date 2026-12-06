@@ -169,6 +169,17 @@ struct ContentView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Настройки")
 
+                Button {
+                    activeSheet = SheetRoute(.analytics)
+                } label: {
+                    Image(systemName: "info.circle")
+                        .font(.system(size: 18, weight: .semibold))
+                        .frame(width: 44, height: 44)
+                        .glassBackground(in: Circle(), tint: store.settings.gradientPreset.accent)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Отчёты")
+
                 Spacer(minLength: 0)
 
                 Text("ƒyneTrack")
@@ -421,14 +432,14 @@ struct ContentView: View {
                 )
 
             case .analytics:
-                AnalyticsView(
-                    expenses: store.expenses,
+                ExpenseReportView(
+                    expectedExpenses: store.expenses,
                     actualExpenses: store.actualExpenses,
                     isPremium: store.hasPremiumAccess,
                     gradientPreset: store.settings.gradientPreset,
-                    accent: store.settings.gradientPreset.accent,
-                    onClose: onClose
+                    accent: store.settings.gradientPreset.accent
                 )
+                .presentationDetents([.large])
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -733,271 +744,5 @@ private struct SmileRainOverlay: View {
     private func random(_ seed: Double, salt: Double) -> Double {
         let value = sin(seed * 127.1 + salt * 311.7) * 43_758.5453
         return value - floor(value)
-    }
-}
-
-private struct AnalyticsView: View {
-    @Environment(\.dismiss) private var dismiss
-
-    let expenses: [Expense]
-    let actualExpenses: [Expense]
-    let isPremium: Bool
-    let gradientPreset: GradientPreset
-    let accent: Color
-    var onClose: (() -> Void)? = nil
-
-    @State private var selectedForSavings: Set<UUID> = []
-    @State private var didInitializeSelection = false
-    @State private var selectedImportances: Set<Int> = [1]
-    @State private var showReport = false
-
-    private var filteredExpenses: [Expense] {
-        expenses.filter { selectedImportances.contains($0.importance) }
-    }
-
-    private var requiredTotal: Int64 { total(for: 3) }
-    private var desiredTotal: Int64 { total(for: 2) }
-    private var optionalTotal: Int64 { total(for: 1) }
-    private var selectedTotal: Int64 {
-        filteredExpenses.reduce(Int64(0)) { partial, expense in
-            guard selectedForSavings.contains(expense.id) else { return partial }
-            let (sum, overflow) = partial.addingReportingOverflow(expense.amountCents)
-            return overflow ? Int64.max : sum
-        }
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("Аналитика")
-                    .font(.system(size: 20, weight: .bold, design: .rounded))
-                Spacer()
-                Button("Готово") { if let onClose { onClose() } else { dismiss() } }
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(accent)
-            }
-            .padding(.horizontal, 22)
-            .padding(.vertical, 17)
-
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 15) {
-                    Text("ОЖИДАЕМЫЕ РАСХОДЫ")
-                        .font(.system(size: 10, weight: .bold))
-                        .tracking(1.5)
-                        .foregroundStyle(.secondary)
-
-                    VStack(spacing: 0) {
-                        analyticsRow(title: "Обязательные", subtitle: "Важность 3 · лучше не пропускать", amount: requiredTotal, count: count(for: 3), symbol: "checkmark.shield.fill")
-                        Divider().overlay(.primary.opacity(0.06))
-                        analyticsRow(title: "Желательные", subtitle: "Важность 2 · можно планировать", amount: desiredTotal, count: count(for: 2), symbol: "calendar")
-                        Divider().overlay(.primary.opacity(0.06))
-                        analyticsRow(title: "Необязательные", subtitle: "Важность 1 · можно отказаться", amount: optionalTotal, count: count(for: 1), symbol: "minus.circle.fill")
-                    }
-                    .padding(15)
-                    .glassBackground(in: RoundedRectangle(cornerRadius: 21, style: .continuous), tint: accent)
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("ПОТЕНЦИАЛЬНАЯ ЭКОНОМИЯ")
-                            .font(.system(size: 10, weight: .bold))
-                            .tracking(1.5)
-                            .foregroundStyle(.secondary)
-                        Text(MoneyFormatter.string(fromCents: selectedTotal))
-                            .font(.system(size: 31, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                        Text("Сумма выбранных расходов, от которых можно отказаться. Необязательные расходы уже выбраны.")
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(17)
-                    .glassBackground(in: RoundedRectangle(cornerRadius: 21, style: .continuous), tint: accent)
-                    .animation(.snappy(duration: 0.22), value: selectedTotal)
-
-                    HStack {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Выбрать расходы для экономии")
-                                .font(.system(size: 14, weight: .semibold))
-                            Text("Отметь необязательные или любые другие")
-                                .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 6)
-                        Menu {
-                            ForEach([3, 2, 1], id: \.self) { importance in
-                                Button {
-                                    withAnimation(.snappy) {
-                                        if selectedImportances.contains(importance) {
-                                            selectedImportances.remove(importance)
-                                        } else {
-                                            selectedImportances.insert(importance)
-                                        }
-                                    }
-                                } label: {
-                                    Label(importanceName(importance), systemImage: selectedImportances.contains(importance) ? "checkmark.square.fill" : "square")
-                                }
-                            }
-                            Button("Все уровни важности") { selectedImportances = [1, 2, 3] }
-                        } label: {
-                            Text("Фильтры")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(accent)
-                        }
-                    }
-
-                    if expenses.isEmpty {
-                        Text("Добавь ожидаемые расходы, чтобы увидеть аналитику и рассчитать возможную экономию.")
-                            .font(.system(size: 13))
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 25)
-                            .glassBackground(in: RoundedRectangle(cornerRadius: 18, style: .continuous), tint: accent)
-                    } else {
-                        VStack(spacing: 7) {
-                            ForEach(filteredExpenses.sorted { $0.createdAt > $1.createdAt }) { expense in
-                                Button {
-                                    withAnimation(.snappy(duration: 0.2)) {
-                                        if selectedForSavings.contains(expense.id) {
-                                            selectedForSavings.remove(expense.id)
-                                        } else {
-                                            selectedForSavings.insert(expense.id)
-                                        }
-                                    }
-                                } label: {
-                                    HStack(spacing: 10) {
-                                        Image(systemName: selectedForSavings.contains(expense.id) ? "checkmark.circle.fill" : "circle")
-                                            .font(.system(size: 19, weight: .medium))
-                                            .foregroundStyle(selectedForSavings.contains(expense.id) ? accent : Color.secondary)
-                                        VStack(alignment: .leading, spacing: 3) {
-                                            Text(expense.title)
-                                                .font(.system(size: 13, weight: .semibold))
-                                                .foregroundStyle(.primary)
-                                                .lineLimit(1)
-                                            Text(importanceName(expense.importance) + " · " + expense.category.title)
-                                                .font(.system(size: 10, weight: .medium))
-                                                .foregroundStyle(.secondary)
-                                                .lineLimit(1)
-                                        }
-                                        Spacer(minLength: 6)
-                                        Text(MoneyFormatter.string(fromCents: expense.amountCents))
-                                            .font(.system(size: 13, weight: .bold, design: .rounded))
-                                            .monospacedDigit()
-                                            .foregroundStyle(.primary)
-                                    }
-                                    .padding(.horizontal, 13)
-                                    .padding(.vertical, 12)
-                                    .glassBackground(in: RoundedRectangle(cornerRadius: 15, style: .continuous), tint: selectedForSavings.contains(expense.id) ? accent : nil, elevated: false)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-
-                    Button {
-                        showReport = true
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "doc.text.magnifyingglass")
-                                .font(.system(size: 18, weight: .semibold))
-                                .foregroundStyle(accent)
-                                .frame(width: 38, height: 38)
-                                .glassBackground(in: RoundedRectangle(cornerRadius: 12, style: .continuous), tint: accent)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Получить отчёт")
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(.primary)
-                                Text("Сравнение ожидаемых и реальных расходов")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(.secondary)
-                            }
-                            Spacer(minLength: 8)
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(14)
-                        .contentShape(Rectangle())
-                        .glassBackground(in: RoundedRectangle(cornerRadius: 19, style: .continuous), tint: accent)
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.horizontal, 18)
-                .padding(.top, 8)
-                .padding(.bottom, 28)
-            }
-        }
-        .sheet(isPresented: $showReport) {
-            ExpenseReportView(
-                expectedExpenses: expenses,
-                actualExpenses: actualExpenses,
-                isPremium: isPremium,
-                gradientPreset: gradientPreset,
-                accent: accent
-            )
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
-            .presentationBackground(.clear)
-        }
-        .onAppear {
-            guard !didInitializeSelection else { return }
-            selectedForSavings = Set(expenses.filter { $0.importance == 1 }.map(\.id))
-            selectedImportances = [1]
-            didInitializeSelection = true
-        }
-    }
-
-    private func total(for importance: Int) -> Int64 {
-        expenses.filter { $0.importance == importance }.reduce(Int64(0)) { partial, expense in
-            let (sum, overflow) = partial.addingReportingOverflow(expense.amountCents)
-            return overflow ? Int64.max : sum
-        }
-    }
-
-    private func count(for importance: Int) -> Int {
-        expenses.filter { $0.importance == importance }.count
-    }
-
-    private func analyticsRow(title: String, subtitle: String, amount: Int64, count: Int, symbol: String) -> some View {
-        HStack(spacing: 11) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(accent)
-                .frame(width: 34, height: 34)
-                .glassBackground(in: RoundedRectangle(cornerRadius: 11, style: .continuous), tint: accent, elevated: false)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.system(size: 14, weight: .semibold))
-                Text("\(count) \(russianExpenseWord(count)) · \(subtitle)")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-            }
-            Spacer(minLength: 5)
-            Text(MoneyFormatter.string(fromCents: amount))
-                .font(.system(size: 13, weight: .bold, design: .rounded))
-                .monospacedDigit()
-        }
-        .padding(.vertical, 10)
-    }
-
-    private func importanceName(_ importance: Int) -> String {
-        switch importance {
-        case 1: return "Необязательный"
-        case 2: return "Желательный"
-        default: return "Обязательный"
-        }
-    }
-
-    private func russianExpenseWord(_ count: Int) -> String {
-        let value = abs(count) % 100
-        let last = value % 10
-        if (11...14).contains(value) { return "расходов" }
-        switch last {
-        case 1: return "расход"
-        case 2...4: return "расхода"
-        default: return "расходов"
-        }
     }
 }
