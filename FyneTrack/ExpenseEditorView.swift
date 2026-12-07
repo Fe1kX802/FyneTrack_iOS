@@ -315,7 +315,7 @@ struct ExpenseEditorView: View {
         WaveActionButton(
             action: save,
             height: 54,
-            style: .vertical,
+            style: .center,
             isDisabled: !canSave
         ) {
             HStack(spacing: 9) {
