@@ -771,7 +771,7 @@ struct ExpenseReportView: View {
         symbol: String,
         showsProgress: Bool = false
     ) -> some View {
-        WaveActionButton(action: createAIReport, height: 50, style: .vertical, isDisabled: isGenerating) {
+        WaveActionButton(action: createAIReport, height: 50, style: .center, isDisabled: isGenerating) {
             HStack(spacing: 9) {
                 if showsProgress {
                     ProgressView().tint(.white)
