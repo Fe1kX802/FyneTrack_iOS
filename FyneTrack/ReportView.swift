@@ -332,7 +332,14 @@ struct ExpenseReportView: View {
             Button("Удалить модель · освободить около 639 МБ", role: .destructive) {
                 Task {
                     await qwenModel.deleteModel()
+                    activeGenerationID = UUID()
+                    generationTask?.cancel()
+                    generationTask = nil
+                    isGenerating = false
                     generatedReport = nil
+                    isReportRevealed = false
+                    shouldRevealWhenReady = false
+                    generationError = nil
                 }
             }
             Button("Отмена", role: .cancel) {}
