@@ -396,16 +396,6 @@ struct ExpenseReportView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(uiColor: .systemGroupedBackground))
     }
-    private var reportModeSelector: some View {
-        WaveModeSelector(
-            isNeuro: Binding(
-                get: { selectedMode == .verbal },
-                set: { selectedMode = $0 ? .verbal : .statistics }
-            ),
-            accent: accent
-        )
-    }
-
     private var monthSelector: some View {
         HStack(spacing: 14) {
             Button {
