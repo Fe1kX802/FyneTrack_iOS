@@ -315,7 +315,8 @@ struct ExpenseEditorView: View {
         WaveActionButton(
             action: save,
             height: 60,
-            isDisabled: !canSave
+            isDisabled: !canSave,
+            animationsEnabled: store.settings.animationsEnabled && expense == nil && !isDeveloperActivation
         ) {
             HStack(spacing: 9) {
                 Image(systemName: expense == nil ? "plus" : "checkmark")

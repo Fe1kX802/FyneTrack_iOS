@@ -4,6 +4,7 @@ import UIKit
 struct WaveModeSelector: View {
     @Binding var isNeuro: Bool
     let accent: Color
+    let animationsEnabled: Bool
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -28,18 +29,20 @@ struct WaveModeSelector: View {
         }
         .frame(height: 54)
         .onAppear(perform: startGradientAnimation)
-        .onChange(of: reduceMotion) { _, reduced in
-            if reduced {
-                gradientRotation = 0
-            } else {
-                startGradientAnimation()
-            }
+        .onChange(of: reduceMotion) { _, _ in
+            startGradientAnimation()
+        }
+        .onChange(of: animationsEnabled) { _, _ in
+            startGradientAnimation()
         }
         .accessibilityElement(children: .contain)
     }
 
     private func startGradientAnimation() {
-        guard !reduceMotion else { return }
+        guard animationsEnabled && !reduceMotion else {
+            gradientRotation = 0
+            return
+        }
         withAnimation(.linear(duration: 5).repeatForever(autoreverses: false)) {
             gradientRotation = 360
         }
@@ -104,87 +107,67 @@ struct WaveActionButton<Label: View>: View {
     let action: () -> Void
     let height: CGFloat
     let isDisabled: Bool
+    let animationsEnabled: Bool
     @ViewBuilder let label: () -> Label
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var waveProgress = 0.0
-    @State private var gradientRotation = 0.0
+    @State private var isAnimating = false
+    @State private var feedbackProgress = 0.0
 
     init(
         action: @escaping () -> Void,
         height: CGFloat = 58,
         isDisabled: Bool = false,
+        animationsEnabled: Bool = true,
         @ViewBuilder label: @escaping () -> Label
     ) {
         self.action = action
         self.height = height
         self.isDisabled = isDisabled
+        self.animationsEnabled = animationsEnabled
         self.label = label
     }
 
     var body: some View {
         Button {
-            guard !isDisabled else { return }
-            guard !reduceMotion else {
+            guard !isDisabled, !isAnimating else { return }
+            guard animationsEnabled && !reduceMotion else {
                 action()
                 return
             }
-
-            waveProgress = 0
-            gradientRotation = 0
-            withAnimation(.easeOut(duration: 1.15)) {
-                waveProgress = 1
-                gradientRotation = 360
-            }
-
+            isAnimating = true
+            feedbackProgress = 0
+            withAnimation(.easeOut(duration: 0.42)) { feedbackProgress = 1 }
             Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(240))
+                try? await Task.sleep(for: .milliseconds(220))
                 action()
-                try? await Task.sleep(for: .milliseconds(960))
-                waveProgress = 0
-                gradientRotation = 0
+                try? await Task.sleep(for: .milliseconds(260))
+                isAnimating = false
+                feedbackProgress = 0
             }
         } label: {
             ZStack {
                 label()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                Capsule()
-                    .fill(
-                        RadialGradient(
-                            colors: [
-                                Color.white.opacity(0.48 * sin(.pi * waveProgress)),
-                                Color(hex: 0xA78BFA).opacity(0.30 * sin(.pi * waveProgress)),
-                                .clear
-                            ],
+                if isAnimating {
+                    Capsule()
+                        .fill(RadialGradient(
+                            colors: [Color.white.opacity(0.52), Color(hex: 0xA78BFA).opacity(0.28), .clear],
+                            center: .center, startRadius: 2, endRadius: 150
+                        ))
+                        .opacity(1 - feedbackProgress)
+                        .allowsHitTesting(false)
+                    Capsule()
+                        .strokeBorder(AngularGradient(
+                            colors: [Color.white, Color(hex: 0xFFCB75), Color(hex: 0xFF6D9A),
+                                     Color(hex: 0x8A7BFF), Color(hex: 0x69D8FF), Color.white],
                             center: .center,
-                            startRadius: 2,
-                            endRadius: 180
-                        )
-                    )
-                    .blendMode(.screen)
-                    .allowsHitTesting(false)
-
-                Capsule()
-                    .strokeBorder(
-                        AngularGradient(
-                            colors: [
-                                Color.white,
-                                Color(hex: 0xFFCB75),
-                                Color(hex: 0xFF6D9A),
-                                Color(hex: 0x8A7BFF),
-                                Color(hex: 0x69D8FF),
-                                Color.white
-                            ],
-                            center: .center,
-                            startAngle: .degrees(gradientRotation),
-                            endAngle: .degrees(gradientRotation + 360)
-                        ),
-                        lineWidth: 2.5
-                    )
-                    .opacity(sin(.pi * waveProgress) * 0.98)
-                    .shadow(color: Color(hex: 0x9B7BFF).opacity(sin(.pi * waveProgress) * 0.8), radius: 15)
-                    .allowsHitTesting(false)
+                            startAngle: .degrees(feedbackProgress * 180),
+                            endAngle: .degrees(feedbackProgress * 180 + 360)
+                        ), lineWidth: 3)
+                        .opacity(1 - feedbackProgress)
+                        .shadow(color: Color(hex: 0x9B7BFF).opacity(0.7 * (1 - feedbackProgress)), radius: 12)
+                        .allowsHitTesting(false)
+                }
             }
             .frame(maxWidth: .infinity)
             .frame(height: height)

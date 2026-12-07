@@ -49,6 +49,13 @@ private struct ExpenseReportCategoryAccumulator {
     var actualCount = 0
 }
 
+private struct ReportButtonFramePreferenceKey: PreferenceKey {
+    static var defaultValue: CGRect = .zero
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        let next = nextValue()
+        if next != .zero { value = next }
+    }
+}
 
 struct ExpenseReportStatistics: Codable {
     let schemaVersion: Int
@@ -228,6 +235,18 @@ struct ExpenseReportView: View {
     @State private var generationError: String?
     @State private var showingModelDeleteConfirmation = false
     @State private var selectedMonth = Calendar.current.dateInterval(of: .month, for: .now)?.start ?? .now
+    @State private var isReportRevealed = false
+    @State private var shouldRevealWhenReady = false
+    @State private var isFullscreenWaveActive = false
+    @State private var fullscreenWaveScale: CGFloat = 0.01
+    @State private var fullscreenWaveOpacity = 1.0
+    @State private var reportButtonFrame: CGRect = .zero
+    @State private var generationTask: Task<Void, Never>?
+    @State private var activeGenerationID = UUID()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnvironmentObject private var store: AppStore
+
+    private var animationsEnabled: Bool { store.settings.animationsEnabled }
 
     private var statistics: ExpenseReportStatistics {
         ExpenseReportStatistics(
@@ -279,17 +298,31 @@ struct ExpenseReportView: View {
                 reportScreen(mode: .verbal)
                     .transition(.opacity)
             }
+            if isFullscreenWaveActive { fullscreenWaveOverlay }
         }
+        .coordinateSpace(name: "reportRoot")
+        .onPreferenceChange(ReportButtonFramePreferenceKey.self) { reportButtonFrame = $0 }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppGradientBackground(preset: gradientPreset))
         .animation(.easeInOut(duration: 0.3), value: selectedMode)
         .sensoryFeedback(.selection, trigger: selectedMode)
         .onChange(of: selectedMonth) { _, _ in
+            activeGenerationID = UUID()
+            generationTask?.cancel()
+            generationTask = nil
+            isGenerating = false
             generatedReport = nil
+            isReportRevealed = false
+            shouldRevealWhenReady = false
             generationError = nil
+            if case .ready = qwenModel.state { startBackgroundGeneration() }
+        }
+        .onChange(of: qwenModel.state) { _, state in
+            if case .ready = state { startBackgroundGeneration() }
         }
         .task {
             await qwenModel.refreshAvailability()
+            if case .ready = qwenModel.state { startBackgroundGeneration() }
         }
         .confirmationDialog(
             "Удалить загруженную модель Qwen?",
@@ -299,7 +332,14 @@ struct ExpenseReportView: View {
             Button("Удалить модель · освободить около 639 МБ", role: .destructive) {
                 Task {
                     await qwenModel.deleteModel()
+                    activeGenerationID = UUID()
+                    generationTask?.cancel()
+                    generationTask = nil
+                    isGenerating = false
                     generatedReport = nil
+                    isReportRevealed = false
+                    shouldRevealWhenReady = false
+                    generationError = nil
                 }
             }
             Button("Отмена", role: .cancel) {}
@@ -331,7 +371,8 @@ struct ExpenseReportView: View {
                         get: { mode == .verbal },
                         set: { selectedMode = $0 ? .verbal : .statistics }
                     ),
-                    accent: accent
+                    accent: accent,
+                    animationsEnabled: animationsEnabled
                 )
                 .padding(.horizontal, 18)
                 .padding(.bottom, 12)
@@ -526,24 +567,36 @@ struct ExpenseReportView: View {
                 }
             }
 
-            if let report = generatedReport {
+            if isReportRevealed, let report = generatedReport {
                 generatedReportContent(report)
-
-                reportGenerationButton(title: "Сформировать заново", symbol: "arrow.clockwise")
-                    .disabled(isGenerating)
-
-                Button(role: .destructive) {
-                    showingModelDeleteConfirmation = true
-                } label: {
-                    Label("Удалить модель · 639 МБ", systemImage: "trash")
-                        .font(.system(size: 11, weight: .medium))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 7)
-                }
-                .disabled(isGenerating)
+                reportGenerationButton(
+                    title: isGenerating ? "Формирую новый отчёт…" : "Сформировать заново",
+                    symbol: "arrow.clockwise",
+                    showsProgress: isGenerating
+                )
+            } else if case .ready = qwenModel.state {
+                Text("Qwen установлена. Отчёт подготавливается в фоне, пока ты находишься на этом экране.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                reportGenerationButton(
+                    title: isGenerating ? "Формирую отчёт…" : "Сформировать отчёт",
+                    symbol: "sparkles",
+                    showsProgress: isGenerating
+                )
             } else {
                 modelSetupContent
             }
+
+            Button(role: .destructive) {
+                showingModelDeleteConfirmation = true
+            } label: {
+                Label("Удалить модель · 639 МБ", systemImage: "trash")
+                    .font(.system(size: 11, weight: .medium))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
+            }
+            .disabled(isGenerating || qwenModel.state != .ready)
 
             if let generationError {
                 Text(generationError)
@@ -636,26 +689,8 @@ struct ExpenseReportView: View {
             .padding(.vertical, 24)
 
         case .ready:
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Qwen установлена и готова к работе.")
-                    .font(.system(size: 13, weight: .medium))
-                reportGenerationButton(
-                    title: isGenerating ? "Формирую отчёт…" : "Сформировать отчёт",
-                    symbol: "sparkles",
-                    showsProgress: isGenerating
-                )
-                .disabled(isGenerating)
-
-                Button(role: .destructive) {
-                    showingModelDeleteConfirmation = true
-                } label: {
-                    Label("Удалить модель · освободить 639 МБ", systemImage: "trash")
-                        .font(.system(size: 11, weight: .medium))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 7)
-                }
-                .disabled(isGenerating)
-            }
+            Text("Qwen установлена и готова к работе.")
+                .font(.system(size: 13, weight: .medium))
 
         case .failed(let message):
             VStack(alignment: .leading, spacing: 10) {
@@ -781,13 +816,10 @@ struct ExpenseReportView: View {
         symbol: String,
         showsProgress: Bool = false
     ) -> some View {
-        WaveActionButton(action: createAIReport, height: 60, isDisabled: isGenerating) {
+        Button(action: handleReportButtonTap) {
             HStack(spacing: 9) {
-                if showsProgress {
-                    ProgressView().tint(.white)
-                } else {
-                    Image(systemName: symbol)
-                }
+                if showsProgress { ProgressView().tint(.white) }
+                else { Image(systemName: symbol) }
                 Text(title)
             }
             .font(.system(size: 15, weight: .semibold))
@@ -797,28 +829,122 @@ struct ExpenseReportView: View {
             .padding(.horizontal, 18)
             .background(accent, in: Capsule())
         }
+        .buttonStyle(.plain)
+        .background {
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: ReportButtonFramePreferenceKey.self,
+                    value: proxy.frame(in: .named("reportRoot"))
+                )
+            }
+        }
     }
 
     @MainActor
-    private func createAIReport() {
-        guard case .ready = qwenModel.state, !isGenerating else { return }
+    private func handleReportButtonTap() {
+        guard case .ready = qwenModel.state else { return }
+        if isGenerating {
+            shouldRevealWhenReady = true
+            return
+        }
+        if isReportRevealed {
+            isReportRevealed = false
+            generatedReport = nil
+            shouldRevealWhenReady = true
+            startBackgroundGeneration()
+            return
+        }
+        if generatedReport != nil { revealGeneratedReport() }
+        else {
+            shouldRevealWhenReady = true
+            startBackgroundGeneration()
+        }
+    }
+
+    @MainActor
+    private func startBackgroundGeneration() {
+        guard isPremium, case .ready = qwenModel.state,
+              !isGenerating, generatedReport == nil else { return }
         isGenerating = true
         generationError = nil
-        generatedReport = nil
+        let requestID = UUID()
+        activeGenerationID = requestID
+        let reportStatistics = statistics
+        let modelURL = qwenModel.localModelURL
 
-        Task {
+        generationTask = Task { @MainActor in
             do {
                 let report = try await QwenFinancialReportGenerator.generate(
-                    statistics: statistics,
-                    modelURL: qwenModel.localModelURL
+                    statistics: reportStatistics,
+                    modelURL: modelURL
                 )
+                guard activeGenerationID == requestID else { return }
                 generatedReport = report
                 isGenerating = false
+                generationTask = nil
+                if shouldRevealWhenReady {
+                    shouldRevealWhenReady = false
+                    revealGeneratedReport()
+                }
             } catch {
+                guard activeGenerationID == requestID else { return }
                 generationError = error.localizedDescription
                 isGenerating = false
+                generationTask = nil
+                shouldRevealWhenReady = false
             }
         }
+    }
+
+    @MainActor
+    private func revealGeneratedReport() {
+        guard generatedReport != nil else { return }
+        guard animationsEnabled && !reduceMotion else {
+            isReportRevealed = true
+            return
+        }
+        isFullscreenWaveActive = true
+        fullscreenWaveScale = 0.01
+        fullscreenWaveOpacity = 1
+        withAnimation(.easeInOut(duration: 0.82)) { fullscreenWaveScale = 90 }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(620))
+            isReportRevealed = true
+            withAnimation(.easeOut(duration: 0.3)) { fullscreenWaveOpacity = 0 }
+            try? await Task.sleep(for: .milliseconds(320))
+            isFullscreenWaveActive = false
+            fullscreenWaveOpacity = 1
+            fullscreenWaveScale = 0.01
+        }
+    }
+
+    private var fullscreenWaveOverlay: some View {
+        GeometryReader { proxy in
+            let origin = reportButtonFrame == .zero
+                ? CGPoint(x: proxy.size.width / 2, y: proxy.size.height * 0.78)
+                : CGPoint(x: reportButtonFrame.midX, y: reportButtonFrame.midY)
+            ZStack {
+                Circle()
+                    .fill(AngularGradient(
+                        colors: [accent, Color(hex: 0x8B6BFF), Color(hex: 0x55A7FF),
+                                 Color(hex: 0x4DCB9A), Color(hex: 0xFFB547), accent],
+                        center: .center
+                    ))
+                    .overlay { Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 2) }
+                    .frame(width: 46, height: 46)
+                    .scaleEffect(fullscreenWaveScale)
+                    .position(origin)
+                Circle()
+                    .strokeBorder(Color.white.opacity(0.85), lineWidth: 2)
+                    .frame(width: 62, height: 62)
+                    .scaleEffect(fullscreenWaveScale * 0.88)
+                    .position(origin)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .opacity(fullscreenWaveOpacity)
+            .allowsHitTesting(false)
+        }
+        .zIndex(20)
     }
 
     private func metricCard(title: String, value: String, tint: Color) -> some View {
