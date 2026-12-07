@@ -314,7 +314,7 @@ struct ExpenseEditorView: View {
     private var saveButton: some View {
         WaveActionButton(
             action: save,
-            height: 60,
+            height: 72,
             isDisabled: !canSave
         ) {
             HStack(spacing: 9) {
@@ -324,7 +324,7 @@ struct ExpenseEditorView: View {
             .font(.system(size: 16, weight: .semibold))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, 18)
+            .frame(height: 72)
             .background(canSave ? accent : Color.gray.opacity(0.55), in: Capsule())
         }
     }
