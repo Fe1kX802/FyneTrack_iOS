@@ -793,6 +793,7 @@ struct ExpenseReportView: View {
             .font(.system(size: 15, weight: .semibold))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
+            .frame(height: 60)
             .padding(.horizontal, 18)
             .background(accent, in: Capsule())
         }
