@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import DistortionWavesKit
 
 struct WaveModeSelector: View {
     @Binding var isNeuro: Bool
@@ -112,7 +113,7 @@ struct WaveActionButton<Label: View>: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isAnimating = false
-    @State private var feedbackProgress = 0.0
+    @State private var hasTriggeredAction = false
 
     init(
         action: @escaping () -> Void,
@@ -128,6 +129,25 @@ struct WaveActionButton<Label: View>: View {
         self.label = label
     }
 
+    private var actionWaveStyle: DistortionWaveStyle {
+        var style = DistortionWaveStyle.center
+        style.palette = .colorful
+        style.anticipation = 0.08
+        style.travel = 0.46
+        style.linger = 0
+        style.rimFade = 0.42
+        style.hairlineLinger = 0.02
+        style.hairlineFade = 0.44
+        style.particleLife = 0.45
+        style.particleCount = 28
+        style.amplitude = 10
+        style.blur = 5
+        style.aberration = 0.25
+        style.rimWidth = 8
+        style.cornerRadius = height / 2
+        return style
+    }
+
     var body: some View {
         Button {
             guard !isDisabled, !isAnimating else { return }
@@ -135,41 +155,34 @@ struct WaveActionButton<Label: View>: View {
                 action()
                 return
             }
+            hasTriggeredAction = false
             isAnimating = true
-            feedbackProgress = 0
-            withAnimation(.easeOut(duration: 0.42)) { feedbackProgress = 1 }
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(220))
-                action()
-                try? await Task.sleep(for: .milliseconds(260))
-                isAnimating = false
-                feedbackProgress = 0
-            }
         } label: {
-            ZStack {
-                label()
-                if isAnimating {
-                    Capsule()
-                        .fill(RadialGradient(
-                            colors: [Color.white.opacity(0.52), Color(hex: 0xA78BFA).opacity(0.28), .clear],
-                            center: .center, startRadius: 2, endRadius: 150
-                        ))
-                        .opacity(1 - feedbackProgress)
-                        .allowsHitTesting(false)
-                    Capsule()
-                        .strokeBorder(AngularGradient(
-                            colors: [Color.white, Color(hex: 0xFFCB75), Color(hex: 0xFF6D9A),
-                                     Color(hex: 0x8A7BFF), Color(hex: 0x69D8FF), Color.white],
-                            center: .center,
-                            startAngle: .degrees(feedbackProgress * 180),
-                            endAngle: .degrees(feedbackProgress * 180 + 360)
-                        ), lineWidth: 3)
-                        .opacity(1 - feedbackProgress)
-                        .shadow(color: Color(hex: 0x9B7BFF).opacity(0.7 * (1 - feedbackProgress)), radius: 12)
-                        .allowsHitTesting(false)
+            GeometryReader { proxy in
+                DistortionWave(
+                    isRevealed: isAnimating,
+                    source: CGRect(
+                        x: proxy.size.width / 2 - 18,
+                        y: proxy.size.height / 2 - 18,
+                        width: 36,
+                        height: 36
+                    ),
+                    style: actionWaveStyle,
+                    onFinish: {
+                        guard isAnimating, !hasTriggeredAction else { return }
+                        hasTriggeredAction = true
+                        action()
+                    }
+                ) {
+                    label()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } revealed: {
+                    label()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+                .frame(width: proxy.size.width, height: proxy.size.height)
+                .clipShape(Capsule())
             }
-            .frame(maxWidth: .infinity)
             .frame(height: height)
             .clipShape(Capsule())
             .contentShape(Capsule())
