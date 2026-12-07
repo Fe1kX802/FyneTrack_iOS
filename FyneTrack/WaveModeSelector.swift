@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import DistortionWavesKit
 
 struct WaveModeSelector: View {
@@ -114,7 +115,7 @@ struct WaveActionButton<Label: View>: View {
     init(
         action: @escaping () -> Void,
         height: CGFloat = 52,
-        style: DistortionWaveStyle = .vertical,
+        style: DistortionWaveStyle = .center,
         isDisabled: Bool = false,
         @ViewBuilder label: @escaping () -> Label
     ) {
@@ -152,7 +153,7 @@ struct WaveActionButton<Label: View>: View {
         var tuned = style
         tuned.palette = .colorful
         tuned.anticipation = 0.07
-        tuned.travel = 1.15
+        tuned.travel = 0.85
         tuned.particleCount = 12
         tuned.particleLife = 0.85
         tuned.particleSpread = 0.55
@@ -170,7 +171,6 @@ struct WaveActionButton<Label: View>: View {
     private var actionButton: some View {
         Button {
             guard !isRevealed, !isDisabled else { return }
-            action()
             isRevealed = true
         } label: {
             label()
@@ -182,8 +182,8 @@ struct WaveActionButton<Label: View>: View {
     }
 
     private func finishWave() {
-        if isRevealed {
-            isRevealed = false
-        }
+        guard isRevealed else { return }
+        isRevealed = false
+        action()
     }
 }
