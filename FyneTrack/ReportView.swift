@@ -1,6 +1,5 @@
 import SwiftUI
 import UIKit
-import DistortionWavesKit
 
 private enum ExpenseReportMode: String, CaseIterable, Identifiable {
     case statistics
@@ -272,23 +271,13 @@ struct ExpenseReportView: View {
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            DistortionWave(
-                isRevealed: selectedMode == .verbal,
-                source: CGRect(
-                    x: geometry.size.width * 0.66,
-                    y: 88,
-                    width: geometry.size.width * 0.30,
-                    height: 54
-                ),
-                style: reportWaveStyle
-            ) {
-                reportScreen(mode: .statistics)
-            } revealed: {
-                reportScreen(mode: .verbal)
-            }
+        ZStack {
+            reportScreen(mode: selectedMode)
+                .id(selectedMode)
+                .transition(.opacity)
         }
         .background(AppGradientBackground(preset: gradientPreset))
+        .animation(.easeInOut(duration: 0.32), value: selectedMode)
         .sensoryFeedback(.selection, trigger: selectedMode)
         .onChange(of: selectedMonth) { _, _ in
             generatedReport = nil
@@ -312,29 +301,6 @@ struct ExpenseReportView: View {
         } message: {
             Text("Для следующего словесного отчёта модель придётся скачать заново.")
         }
-    }
-
-    private var reportWaveStyle: DistortionWaveStyle {
-        var style = DistortionWaveStyle.center
-        style.palette = .colorful
-        style.anticipation = 0.16
-        style.travel = 1.65
-        style.linger = -0.12
-        style.rimFade = 1.25
-        style.hairlineLinger = 0.18
-        style.hairlineFade = 1.35
-        style.cornerRadius = 0
-        style.rimWidth = 9
-        style.rimPulse = 0.48
-        style.particleCount = 42
-        style.particleLife = 1.3
-        style.particleSpread = 0.82
-        style.aberration = 0.32
-        style.amplitude = 15
-        style.blur = 9
-        style.strength = 0.78
-        style.rimStrength = 0.72
-        return style
     }
 
     private func reportScreen(mode: ExpenseReportMode) -> some View {
