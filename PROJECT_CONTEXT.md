@@ -27,6 +27,11 @@
 - Локальные уведомления можно включить, задать lead time 1–21 день и выбрать важность.
 - Кнопка `i` на главном экране открывает единый экран отчёта напрямую. Вкладка «Статистика» показывает основную статистику, а ниже — подробную аналитику (важность, потенциальная экономия, сравнение ожидаемых/фактических расходов). Вкладка нейроотчёта использует локальную Qwen-модель.
 - UI использует стеклянные поверхности на основе regularMaterial, градиентные наложения, tint, border и shadow. При правках визуально проверять светлую и тёмную темы, потому что opacity/контраст зависят от colorScheme.
+- Переключатель режимов отчёта использует DistortionWavesKit: круговой цветной wave с частицами и chromatic aberration. Сам shader wrapper содержит только непрозрачную selector-поверхность без Material; не оборачивать существующие glass/material экраны в DistortionWave без отдельной проверки — библиотека не может корректно растеризовать UIKit-backed materials.
+- DistortionWavesKit закреплён на upstream commit `a1b5bde2fb00fcecc4143f0f1d516f3bb5e5759a` из `https://github.com/Jakubantalik/Libraries.dev`; product `DistortionWavesKit`, MIT, iOS 17+.
+- Xcode project остаётся архивом `FyneTrack.xcodeproj.zip`. Перед открытием запускай `bash scripts/prepare-xcode-project.sh`: он извлекает `FyneTrack.xcodeproj`, идемпотентно добавляет remote Swift package/product через Ruby gem `xcodeproj` и открывает проект. Извлечённый bundle исключён через `.gitignore`.
+- `FyneTrack/WaveModeSelector.swift` — selector и настройка wave style; при изменении отчётного режима сохранять чередование направления wave и блокировку повторного нажатия до завершения анимации.
+- GitHub Actions workflow `.github/workflows/ios-xcode-build.yml` подготавливает проект, разрешает SPM, собирает generic iOS device target и загружает архив проекта, device .app и лог. Simulator-сборка текущего llama.swift XCFramework не поддерживает: в бинарнике отсутствует simulator slice.
 
 ## 3. Архитектура и файлы
 
@@ -41,6 +46,7 @@
 - `FyneTrack/NotificationManager.swift` — UserNotifications scheduling/cancellation.
 - `FyneTrack/IconManager.swift` — UIApplication alternate app icons.
 - `FyneTrack/ReportView.swift` — статистика месяца, category breakdown, partial-month logic, Qwen report UI and report validation.
+- `FyneTrack/WaveModeSelector.swift` — DistortionWavesKit-backed circular transition selector for statistics/neuro report modes.
 - `FyneTrack/QwenAIService.swift` — QwenModelManager download/verify/delete and llama inference engine.
 - `FyneTrack/SyncArchitecture.swift` — типы и протоколы будущего provider-neutral sync; это не реализация CloudKit.
 - `FyneTrack/Info.plist` — app metadata/platform settings.

@@ -20,6 +20,7 @@ FyneTrack — нативное приложение для iOS, написанн
 
 - **Swift** — язык приложения.
 - **SwiftUI** — интерфейс, навигационные состояния, анимации и системные компоненты.
+- **DistortionWavesKit** — нативные Metal/SwiftUI distortion-wave переходы (MIT, iOS 17+), закреплённый upstream revision.
 - **Foundation** — даты, JSON-кодирование, форматирование чисел и работа с файловой системой.
 - **UserDefaults** — локальное сохранение расходов и настроек.
 - **UserNotifications** — локальные напоминания.
@@ -89,6 +90,9 @@ FyneTrack — нативное приложение для iOS, написанн
 
 ### `FiltersView.swift`
 Интерфейс фильтрации расходов.
+
+### `WaveModeSelector.swift`
+Кастомный переключатель «Статистика / Нейроотчёт». Использует DistortionWavesKit для кругового перехода с цветным wave, частицами, свечением и хроматическим смещением. Внутренние поверхности селектора непрозрачные и не используют Material, поскольку shader не может корректно захватывать UIKit-backed материалы.
 
 ### `ReportView.swift`
 Статистический и текстовый отчёты:
@@ -238,6 +242,7 @@ The current source tree includes a future synchronization contract, but it does 
 
 - **Swift** — application language.
 - **SwiftUI** — UI, navigation state, animations, and system components.
+- **DistortionWavesKit** — native Metal/SwiftUI distortion-wave transitions (MIT, iOS 17+), pinned to an upstream revision.
 - **Foundation** — dates, JSON coding, number formatting, and file operations.
 - **UserDefaults** — local persistence for expenses and settings.
 - **UserNotifications** — local reminders.
@@ -307,6 +312,9 @@ Contains shared visual components, palettes, and `MoneyFormatter`. The formatter
 
 ### `FiltersView.swift`
 Implements expense filtering UI.
+
+### `WaveModeSelector.swift`
+The custom Statistics / Neuro Report selector. It uses DistortionWavesKit for a circular transition with a colorful wave, particles, edge glow, and chromatic aberration. Its internal surfaces are opaque and avoid SwiftUI Material because the shader cannot correctly capture UIKit-backed materials.
 
 ### `ReportView.swift`
 Implements statistical and text reports:

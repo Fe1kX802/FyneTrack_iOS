@@ -221,7 +221,6 @@ struct ExpenseReportView: View {
     var onClose: (() -> Void)? = nil
 
     @State private var selectedMode: ExpenseReportMode = .statistics
-    @State private var neuroGradientRotation = 0.0
     @StateObject private var qwenModel = QwenModelManager.shared
     @State private var generatedReport: FinancialReport?
     @State private var isGenerating = false
@@ -306,12 +305,16 @@ struct ExpenseReportView: View {
                                         accent: accent
                                     )
                                 }
+                                .transition(.opacity.combined(with: .scale(scale: 0.985)))
                             } else if isPremium {
                                 verbalReportContent
+                                    .transition(.opacity.combined(with: .scale(scale: 0.985)))
                             } else {
                                 premiumNeuroReportPlaceholder
+                                    .transition(.opacity.combined(with: .scale(scale: 0.985)))
                             }
                         }
+                        .animation(.snappy(duration: 0.32), value: selectedMode)
                     }
                     .padding(.horizontal, 18)
                     .padding(.top, 7)
@@ -319,11 +322,7 @@ struct ExpenseReportView: View {
                 }
             }
         }
-        .onAppear {
-            withAnimation(.linear(duration: 5).repeatForever(autoreverses: false)) {
-                neuroGradientRotation = 360
-            }
-        }
+        .sensoryFeedback(.selection, trigger: selectedMode)
         .onChange(of: selectedMonth) { _, _ in
             generatedReport = nil
             generationError = nil
@@ -349,60 +348,13 @@ struct ExpenseReportView: View {
     }
 
     private var reportModeSelector: some View {
-        HStack(spacing: 6) {
-            Button {
-                selectedMode = .statistics
-            } label: {
-                Text("Статистика")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11)
-                    .background {
-                        if selectedMode == .statistics {
-                            Capsule().fill(accent.opacity(0.18))
-                        }
-                    }
-            }
-            .buttonStyle(.plain)
-
-            Button {
-                selectedMode = .verbal
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "sparkles")
-                        .font(.system(size: 12, weight: .semibold))
-                    Text("Нейроотчёт")
-                        .font(.system(size: 13, weight: .semibold))
-                }
-                .foregroundStyle(.primary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 11)
-                .background {
-                    Capsule().fill(selectedMode == .verbal ? accent.opacity(0.16) : Color.clear)
-                }
-                .overlay {
-                    Capsule().stroke(
-                        AngularGradient(
-                            colors: [
-                                Color(red: 0.96, green: 0.24, blue: 0.27),
-                                Color(red: 1.00, green: 0.78, blue: 0.22),
-                                Color(red: 0.20, green: 0.48, blue: 0.96),
-                                Color(red: 0.58, green: 0.30, blue: 0.88),
-                                Color(red: 0.96, green: 0.24, blue: 0.27)
-                            ],
-                            center: .center,
-                            startAngle: .degrees(neuroGradientRotation),
-                            endAngle: .degrees(neuroGradientRotation + 360)
-                        ),
-                        lineWidth: 1.8
-                    )
-                }
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(4)
-        .glassBackground(in: Capsule(), tint: accent, elevated: false)
+        WaveModeSelector(
+            isNeuro: Binding(
+                get: { selectedMode == .verbal },
+                set: { selectedMode = $0 ? .verbal : .statistics }
+            ),
+            accent: accent
+        )
     }
 
     private var monthSelector: some View {

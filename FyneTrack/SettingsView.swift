@@ -367,7 +367,8 @@ struct SettingsView: View {
             }
         }
     }
-\n    private var signature: some View {
+
+    private var signature: some View {
         HStack(spacing: 4) {
             Text("made by")
                 .foregroundStyle(.secondary)

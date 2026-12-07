@@ -18,13 +18,14 @@
 ## Требования
 
 - Xcode с поддержкой Swift Package Manager и Swift 6 toolchain для текущей AI-интеграции.
+- Ruby 2.6+ и RubyGems для однократной подготовки Xcode-проекта.
 - iOS 17.0 или новее (согласно документации проекта).
 - Интернет для первого разрешения Swift Package Manager и, отдельно, для загрузки GGUF-модели.
 
 ## Открытие проекта
 
-1. Распакуй `FyneTrack.xcodeproj.zip`.
-2. Открой извлечённый `FyneTrack.xcodeproj` в Xcode.
+1. В корне репозитория выполни `bash scripts/prepare-xcode-project.sh`. Скрипт распакует архив, добавит закреплённую зависимость DistortionWavesKit и откроет проект.
+2. Если RubyGems попросит разрешение, подтверди установку `xcodeproj` gem.
 3. Выбери target `FyneTrack` и настрой **Signing & Capabilities**.
 4. Дождись разрешения Swift Package Manager dependencies.
 5. Выбери симулятор или подключённый iPhone и собери приложение.
@@ -49,7 +50,8 @@
 ## Структура репозитория
 
 - `FyneTrack/` — SwiftUI-исходники, ресурсы, ассеты и скрипты.
-- `FyneTrack.xcodeproj.zip` — архив Xcode-проекта; перед открытием его нужно распаковать.
+- `FyneTrack.xcodeproj.zip` — исходный архив Xcode-проекта.
+- `scripts/prepare-xcode-project.sh` — подготовка проекта и подключение Swift Package Manager dependency DistortionWavesKit.
 - `SYNC_ARCHITECTURE.md` — заметки по проектированию синхронизации.
 - `TECHNICAL_DOCUMENTATION_RU_EN.md` — двуязычная техническая документация.
 - `PROJECT_CONTEXT.md` — архитектура, ограничения, правила работы и состояние проекта.
