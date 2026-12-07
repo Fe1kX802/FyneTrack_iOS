@@ -130,7 +130,7 @@ struct WaveActionButton<Label: View>: View {
 
     var body: some View {
         Button {
-            guard !isDisabled else { return }
+            guard !isDisabled, !isAnimating else { return }
             guard animationsEnabled && !reduceMotion else {
                 action()
                 return
@@ -139,7 +139,7 @@ struct WaveActionButton<Label: View>: View {
             feedbackProgress = 0
             withAnimation(.easeOut(duration: 0.42)) { feedbackProgress = 1 }
             Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(160))
+                try? await Task.sleep(for: .milliseconds(220))
                 action()
                 try? await Task.sleep(for: .milliseconds(260))
                 isAnimating = false
