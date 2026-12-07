@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import DistortionWavesKit
 
 private enum ExpenseReportMode: String, CaseIterable, Identifiable {
     case statistics
@@ -237,9 +238,6 @@ struct ExpenseReportView: View {
     @State private var selectedMonth = Calendar.current.dateInterval(of: .month, for: .now)?.start ?? .now
     @State private var isReportRevealed = false
     @State private var shouldRevealWhenReady = false
-    @State private var isFullscreenWaveActive = false
-    @State private var fullscreenWaveScale: CGFloat = 0.01
-    @State private var fullscreenWaveOpacity = 1.0
     @State private var reportButtonFrame: CGRect = .zero
     @State private var generationTask: Task<Void, Never>?
     @State private var activeGenerationID = UUID()
@@ -294,11 +292,21 @@ struct ExpenseReportView: View {
             if selectedMode == .statistics {
                 reportScreen(mode: .statistics)
                     .transition(.opacity)
+            } else if animationsEnabled && !reduceMotion {
+                DistortionWave(
+                    isRevealed: isReportRevealed,
+                    source: reportButtonFrame,
+                    style: reportWaveStyle
+                ) {
+                    reportScreen(mode: .verbal, showGeneratedReport: false)
+                } revealed: {
+                    reportScreen(mode: .verbal, showGeneratedReport: true)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                reportScreen(mode: .verbal)
+                reportScreen(mode: .verbal, showGeneratedReport: isReportRevealed)
                     .transition(.opacity)
             }
-            if isFullscreenWaveActive { fullscreenWaveOverlay }
         }
         .coordinateSpace(name: "reportRoot")
         .onPreferenceChange(ReportButtonFramePreferenceKey.self) { reportButtonFrame = $0 }
@@ -348,7 +356,25 @@ struct ExpenseReportView: View {
         }
     }
 
-    private func reportScreen(mode: ExpenseReportMode) -> some View {
+    private var reportWaveStyle: DistortionWaveStyle {
+        var style = DistortionWaveStyle.vertical
+        style.palette = .colorful
+        style.anticipation = 0.16
+        style.travel = 1.15
+        style.linger = -0.08
+        style.rimFade = 0.95
+        style.hairlineLinger = 0.06
+        style.hairlineFade = 0.95
+        style.particleLife = 0.9
+        style.particleCount = 52
+        style.cornerRadius = 0
+        return style
+    }
+
+    private func reportScreen(
+        mode: ExpenseReportMode,
+        showGeneratedReport: Bool = false
+    ) -> some View {
         ZStack {
             AppGradientBackground(preset: gradientPreset)
 
@@ -392,7 +418,7 @@ struct ExpenseReportView: View {
                                     )
                                 }
                             } else if isPremium {
-                                verbalReportContent
+                                verbalReportContent(showGeneratedReport: showGeneratedReport)
                             } else {
                                 premiumNeuroReportPlaceholder
                             }
@@ -547,7 +573,7 @@ struct ExpenseReportView: View {
         .glassBackground(in: RoundedRectangle(cornerRadius: 21, style: .continuous), tint: accent)
     }
 
-    private var verbalReportContent: some View {
+    private func verbalReportContent(showGeneratedReport: Bool) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 9) {
                 Image(systemName: "sparkles")
@@ -567,7 +593,7 @@ struct ExpenseReportView: View {
                 }
             }
 
-            if isReportRevealed, let report = generatedReport {
+            if showGeneratedReport, let report = generatedReport {
                 generatedReportContent(report)
                 reportGenerationButton(
                     title: isGenerating ? "Формирую новый отчёт…" : "Сформировать заново",
@@ -899,52 +925,7 @@ struct ExpenseReportView: View {
     @MainActor
     private func revealGeneratedReport() {
         guard generatedReport != nil else { return }
-        guard animationsEnabled && !reduceMotion else {
-            isReportRevealed = true
-            return
-        }
-        isFullscreenWaveActive = true
-        fullscreenWaveScale = 0.01
-        fullscreenWaveOpacity = 1
-        withAnimation(.easeInOut(duration: 0.82)) { fullscreenWaveScale = 90 }
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(620))
-            isReportRevealed = true
-            withAnimation(.easeOut(duration: 0.3)) { fullscreenWaveOpacity = 0 }
-            try? await Task.sleep(for: .milliseconds(320))
-            isFullscreenWaveActive = false
-            fullscreenWaveOpacity = 1
-            fullscreenWaveScale = 0.01
-        }
-    }
-
-    private var fullscreenWaveOverlay: some View {
-        GeometryReader { proxy in
-            let origin = reportButtonFrame == .zero
-                ? CGPoint(x: proxy.size.width / 2, y: proxy.size.height * 0.78)
-                : CGPoint(x: reportButtonFrame.midX, y: reportButtonFrame.midY)
-            ZStack {
-                Circle()
-                    .fill(AngularGradient(
-                        colors: [accent, Color(hex: 0x8B6BFF), Color(hex: 0x55A7FF),
-                                 Color(hex: 0x4DCB9A), Color(hex: 0xFFB547), accent],
-                        center: .center
-                    ))
-                    .overlay { Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 2) }
-                    .frame(width: 46, height: 46)
-                    .scaleEffect(fullscreenWaveScale)
-                    .position(origin)
-                Circle()
-                    .strokeBorder(Color.white.opacity(0.85), lineWidth: 2)
-                    .frame(width: 62, height: 62)
-                    .scaleEffect(fullscreenWaveScale * 0.88)
-                    .position(origin)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .opacity(fullscreenWaveOpacity)
-            .allowsHitTesting(false)
-        }
-        .zIndex(20)
+        isReportRevealed = true
     }
 
     private func metricCard(title: String, value: String, tint: Color) -> some View {
