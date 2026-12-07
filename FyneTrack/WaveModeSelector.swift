@@ -129,12 +129,12 @@ struct WaveActionButton<Label: View>: View {
             guard !reduceMotion else { return }
             waveProgress = 0
             gradientRotation = 0
-            withAnimation(.easeOut(duration: 0.95)) {
+            withAnimation(.easeInOut(duration: 1.15)) {
                 waveProgress = 1
-                gradientRotation = 150
+                gradientRotation = 360
             }
             Task {
-                try? await Task.sleep(for: .milliseconds(1000))
+                try? await Task.sleep(for: .milliseconds(1200))
                 waveProgress = 0
                 gradientRotation = 0
             }
@@ -146,8 +146,8 @@ struct WaveActionButton<Label: View>: View {
                     .fill(
                         RadialGradient(
                             colors: [
-                                Color.white.opacity(0.42 * (1 - waveProgress)),
-                                Color(hex: 0xA78BFA).opacity(0.22 * (1 - waveProgress)),
+                                Color.white.opacity(0.48 * sin(.pi * waveProgress)),
+                                Color(hex: 0xA78BFA).opacity(0.30 * sin(.pi * waveProgress)),
                                 .clear
                             ],
                             center: .center,
@@ -175,8 +175,8 @@ struct WaveActionButton<Label: View>: View {
                         ),
                         lineWidth: 2.5
                     )
-                    .opacity(waveProgress * 0.95)
-                    .shadow(color: Color(hex: 0x9B7BFF).opacity(waveProgress * 0.65), radius: 12)
+                    .opacity(sin(.pi * waveProgress) * 0.98)
+                    .shadow(color: Color(hex: 0x9B7BFF).opacity(sin(.pi * waveProgress) * 0.8), radius: 15)
                     .allowsHitTesting(false)
             }
             .frame(maxWidth: .infinity)
