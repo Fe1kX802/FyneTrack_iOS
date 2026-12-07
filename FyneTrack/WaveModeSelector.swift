@@ -129,13 +129,15 @@ struct WaveActionButton<Label: View>: View {
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
+            let sourceWidth = min(44, size.width * 0.82)
+            let sourceHeight = min(44, size.height * 0.82)
             DistortionWave(
                 isRevealed: isRevealed,
                 source: CGRect(
-                    x: size.width / 2 - min(22, size.width / 5),
-                    y: size.height / 2 - min(22, size.height / 2),
-                    width: min(44, size.width / 2),
-                    height: min(44, size.height)
+                    x: (size.width - sourceWidth) / 2,
+                    y: (size.height - sourceHeight) / 2,
+                    width: sourceWidth,
+                    height: sourceHeight
                 ),
                 style: waveStyle,
                 onFinish: finishWave
