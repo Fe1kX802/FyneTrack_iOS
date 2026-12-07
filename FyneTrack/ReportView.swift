@@ -270,58 +270,23 @@ struct ExpenseReportView: View {
     }
 
     var body: some View {
-        ZStack {
-            AppGradientBackground(preset: gradientPreset)
-
-            VStack(spacing: 0) {
-                HStack {
-                    Text("Отчёт по расходам")
-                        .font(.system(size: 20, weight: .bold, design: .rounded))
-                    Spacer()
-                    Button("Готово") {
-                        if let onClose { onClose() } else { dismiss() }
-                    }
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(accent)
-                }
-                .padding(.horizontal, 22)
-                .padding(.vertical, 17)
-
-                reportModeSelector
-                    .padding(.horizontal, 18)
-                    .padding(.bottom, 12)
-
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 14) {
-                        monthSelector
-                        Group {
-                            if selectedMode == .statistics {
-                                VStack(spacing: 14) {
-                                    statisticsContent
-                                    ReportAnalyticsDetails(
-                                        expectedExpenses: expectedExpenses,
-                                        actualExpenses: actualExpenses,
-                                        selectedMonth: selectedMonth,
-                                        accent: accent
-                                    )
-                                }
-                                .transition(.opacity.combined(with: .scale(scale: 0.985)))
-                            } else if isPremium {
-                                verbalReportContent
-                                    .transition(.opacity.combined(with: .scale(scale: 0.985)))
-                            } else {
-                                premiumNeuroReportPlaceholder
-                                    .transition(.opacity.combined(with: .scale(scale: 0.985)))
-                            }
-                        }
-                        .animation(.snappy(duration: 0.32), value: selectedMode)
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.top, 7)
-                    .padding(.bottom, 30)
-                }
+        GeometryReader { geometry in
+            DistortionWave(
+                isRevealed: selectedMode == .verbal,
+                source: CGRect(
+                    x: geometry.size.width * 0.66,
+                    y: 88,
+                    width: geometry.size.width * 0.30,
+                    height: 54
+                ),
+                style: reportWaveStyle
+            ) {
+                reportScreen(mode: .statistics)
+            } revealed: {
+                reportScreen(mode: .verbal)
             }
         }
+        .background(AppGradientBackground(preset: gradientPreset))
         .sensoryFeedback(.selection, trigger: selectedMode)
         .onChange(of: selectedMonth) { _, _ in
             generatedReport = nil
@@ -347,6 +312,88 @@ struct ExpenseReportView: View {
         }
     }
 
+    private var reportWaveStyle: DistortionWaveStyle {
+        var style = DistortionWaveStyle.center
+        style.palette = .colorful
+        style.anticipation = 0.16
+        style.travel = 1.65
+        style.linger = -0.12
+        style.rimFade = 1.25
+        style.hairlineLinger = 0.18
+        style.hairlineFade = 1.35
+        style.cornerRadius = 0
+        style.rimWidth = 9
+        style.rimPulse = 0.48
+        style.particleCount = 42
+        style.particleLife = 1.3
+        style.particleSpread = 0.82
+        style.aberration = 0.32
+        style.amplitude = 15
+        style.blur = 9
+        style.strength = 0.78
+        style.rimStrength = 0.72
+        return style
+    }
+
+    private func reportScreen(mode: ExpenseReportMode) -> some View {
+        ZStack {
+            AppGradientBackground(preset: gradientPreset)
+
+            VStack(spacing: 0) {
+                HStack {
+                    Text("Отчёт по расходам")
+                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                    Spacer()
+                    Button("Готово") {
+                        if let onClose { onClose() } else { dismiss() }
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(accent)
+                }
+                .padding(.horizontal, 22)
+                .padding(.vertical, 17)
+
+                WaveModeSelector(
+                    isNeuro: Binding(
+                        get: { mode == .verbal },
+                        set: { selectedMode = $0 ? .verbal : .statistics }
+                    ),
+                    accent: accent
+                )
+                .padding(.horizontal, 18)
+                .padding(.bottom, 12)
+
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 14) {
+                        monthSelector
+                        Group {
+                            if mode == .statistics {
+                                VStack(spacing: 14) {
+                                    statisticsContent
+                                    ReportAnalyticsDetails(
+                                        expectedExpenses: expectedExpenses,
+                                        actualExpenses: actualExpenses,
+                                        selectedMonth: selectedMonth,
+                                        accent: accent
+                                    )
+                                }
+                            } else if isPremium {
+                                verbalReportContent
+                            } else {
+                                premiumNeuroReportPlaceholder
+                            }
+                        }
+                        .animation(.snappy(duration: 0.32), value: selectedMonth)
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 7)
+                    .padding(.bottom, 30)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(uiColor: .systemGroupedBackground))
+    }
     private var reportModeSelector: some View {
         WaveModeSelector(
             isNeuro: Binding(
@@ -771,7 +818,7 @@ struct ExpenseReportView: View {
         symbol: String,
         showsProgress: Bool = false
     ) -> some View {
-        WaveActionButton(action: createAIReport, height: 50, style: .center, isDisabled: isGenerating) {
+        WaveActionButton(action: createAIReport, height: 60, isDisabled: isGenerating) {
             HStack(spacing: 9) {
                 if showsProgress {
                     ProgressView().tint(.white)
