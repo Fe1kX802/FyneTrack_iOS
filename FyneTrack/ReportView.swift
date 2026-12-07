@@ -519,19 +519,8 @@ struct ExpenseReportView: View {
             if let report = generatedReport {
                 generatedReportContent(report)
 
-                Button {
-                    createAIReport()
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "arrow.clockwise")
-                        Text("Сформировать заново")
-                    }
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(accent)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                }
-                .disabled(isGenerating)
+                reportGenerationButton(title: "Сформировать заново", symbol: "arrow.clockwise")
+                    .disabled(isGenerating)
 
                 Button(role: .destructive) {
                     showingModelDeleteConfirmation = true
@@ -640,23 +629,11 @@ struct ExpenseReportView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Qwen установлена и готова к работе.")
                     .font(.system(size: 13, weight: .medium))
-                Button {
-                    createAIReport()
-                } label: {
-                    HStack(spacing: 8) {
-                        if isGenerating {
-                            ProgressView().tint(.white)
-                        } else {
-                            Image(systemName: "sparkles")
-                        }
-                        Text(isGenerating ? "Формирую отчёт…" : "Сформировать AI-отчёт")
-                    }
-                    .font(.system(size: 13, weight: .semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(accent)
+                reportGenerationButton(
+                    title: isGenerating ? "Формирую отчёт…" : "Сформировать отчёт",
+                    symbol: "sparkles",
+                    showsProgress: isGenerating
+                )
                 .disabled(isGenerating)
 
                 Button(role: .destructive) {
@@ -787,6 +764,28 @@ struct ExpenseReportView: View {
             }
         }
         .padding(.vertical, 2)
+    }
+
+    private func reportGenerationButton(
+        title: String,
+        symbol: String,
+        showsProgress: Bool = false
+    ) -> some View {
+        WaveActionButton(action: createAIReport, height: 50, style: .center, isDisabled: isGenerating) {
+            HStack(spacing: 9) {
+                if showsProgress {
+                    ProgressView().tint(.white)
+                } else {
+                    Image(systemName: symbol)
+                }
+                Text(title)
+            }
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 18)
+            .background(accent, in: Capsule())
+        }
     }
 
     @MainActor
