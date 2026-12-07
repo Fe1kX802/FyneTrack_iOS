@@ -1,5 +1,15 @@
 import SwiftUI
 import UIKit
+import DistortionWavesKit
+
+private struct ReportGenerationButtonFrameKey: PreferenceKey {
+    static var defaultValue = CGRect.zero
+
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        let next = nextValue()
+        if next != .zero { value = next }
+    }
+}
 
 private enum ExpenseReportMode: String, CaseIterable, Identifiable {
     case statistics
@@ -214,6 +224,8 @@ struct ExpenseReportStatistics: Codable {
 
 struct ExpenseReportView: View {
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var store: AppStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let expectedExpenses: [Expense]
     let actualExpenses: [Expense]
     let isPremium: Bool
@@ -227,6 +239,8 @@ struct ExpenseReportView: View {
     @State private var isGenerating = false
     @State private var generationError: String?
     @State private var showingModelDeleteConfirmation = false
+    @State private var reportWaveActive = false
+    @State private var reportActionFrame = CGRect.zero
     @State private var selectedMonth = Calendar.current.dateInterval(of: .month, for: .now)?.start ?? .now
 
     private var statistics: ExpenseReportStatistics {
@@ -271,17 +285,26 @@ struct ExpenseReportView: View {
     }
 
     var body: some View {
-        ZStack {
-            if selectedMode == .statistics {
-                reportScreen(mode: .statistics)
-                    .transition(.opacity)
-            } else {
-                reportScreen(mode: .verbal)
-                    .transition(.opacity)
+        DistortionWave(
+            isRevealed: reportWaveActive,
+            source: reportActionFrame,
+            style: .vertical,
+            onFinish: {
+                if reportWaveActive {
+                    reportWaveActive = false
+                }
             }
+        ) {
+            reportScreen(mode: selectedMode)
+        } revealed: {
+            reportScreen(mode: selectedMode)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppGradientBackground(preset: gradientPreset))
+        .ignoresSafeArea()
+        .onPreferenceChange(ReportGenerationButtonFrameKey.self) {
+            reportActionFrame = $0
+        }
         .animation(.easeInOut(duration: 0.3), value: selectedMode)
         .sensoryFeedback(.selection, trigger: selectedMode)
         .onChange(of: selectedMonth) { _, _ in
@@ -781,7 +804,7 @@ struct ExpenseReportView: View {
         symbol: String,
         showsProgress: Bool = false
     ) -> some View {
-        WaveActionButton(action: createAIReport, height: 60, isDisabled: isGenerating) {
+        Button(action: createAIReport) {
             HStack(spacing: 9) {
                 if showsProgress {
                     ProgressView().tint(.white)
@@ -797,6 +820,16 @@ struct ExpenseReportView: View {
             .padding(.horizontal, 18)
             .background(accent, in: Capsule())
         }
+        .buttonStyle(.plain)
+        .disabled(isGenerating)
+        .background {
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: ReportGenerationButtonFrameKey.self,
+                    value: proxy.frame(in: .global)
+                )
+            }
+        }
     }
 
     @MainActor
@@ -806,18 +839,32 @@ struct ExpenseReportView: View {
         generationError = nil
         generatedReport = nil
 
-        Task {
-            do {
-                let report = try await QwenFinancialReportGenerator.generate(
-                    statistics: statistics,
-                    modelURL: qwenModel.localModelURL
-                )
-                generatedReport = report
-                isGenerating = false
-            } catch {
-                generationError = error.localizedDescription
-                isGenerating = false
+        let shouldAnimate = store.settings.animationsEnabled && !reduceMotion && reportActionFrame != .zero
+        if shouldAnimate {
+            reportWaveActive = true
+            Task {
+                try? await Task.sleep(for: .milliseconds(220))
+                await generateAIReport()
             }
+        } else {
+            Task {
+                await generateAIReport()
+            }
+        }
+    }
+
+    @MainActor
+    private func generateAIReport() async {
+        do {
+            let report = try await QwenFinancialReportGenerator.generate(
+                statistics: statistics,
+                modelURL: qwenModel.localModelURL
+            )
+            generatedReport = report
+            isGenerating = false
+        } catch {
+            generationError = error.localizedDescription
+            isGenerating = false
         }
     }
 
