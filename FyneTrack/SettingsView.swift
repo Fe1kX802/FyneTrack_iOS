@@ -29,6 +29,7 @@ struct SettingsView: View {
                     gradientSection
                     iconSection
                     themeSection
+                    motionSection
                     categoriesSection
                     bankConnectionSection
                     currencySection
@@ -120,6 +121,28 @@ struct SettingsView: View {
                         updateSettings { $0.theme = theme }
                     }
                 }
+            }
+        }
+    }
+
+    private var motionSection: some View {
+        settingsCard {
+            VStack(alignment: .leading, spacing: 12) {
+                settingHeading("Анимации", subtitle: "Эффекты переходов и нажатий")
+                Toggle(isOn: Binding(
+                    get: { store.settings.animationsEnabled },
+                    set: { enabled in updateSettings { $0.animationsEnabled = enabled } }
+                )) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Включить анимации")
+                            .font(.system(size: 14, weight: .semibold))
+                        Text("Полноэкранный переход отчёта и эффект на кнопке добавления расхода")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .tint(store.settings.gradientPreset.accent)
             }
         }
     }
