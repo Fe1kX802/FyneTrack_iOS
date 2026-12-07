@@ -324,8 +324,8 @@ struct ExpenseEditorView: View {
             .font(.system(size: 16, weight: .semibold))
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
-            .frame(height: 60)
             .padding(.horizontal, 18)
+            .frame(height: 60)
             .background(canSave ? accent : Color.gray.opacity(0.55), in: Capsule())
         }
     }

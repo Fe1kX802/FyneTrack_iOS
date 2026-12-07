@@ -125,22 +125,29 @@ struct WaveActionButton<Label: View>: View {
     var body: some View {
         Button {
             guard !isDisabled else { return }
-            action()
-            guard !reduceMotion else { return }
+            guard !reduceMotion else {
+                action()
+                return
+            }
+
             waveProgress = 0
             gradientRotation = 0
-            withAnimation(.easeInOut(duration: 1.15)) {
+            withAnimation(.easeOut(duration: 1.15)) {
                 waveProgress = 1
                 gradientRotation = 360
             }
-            Task {
-                try? await Task.sleep(for: .milliseconds(1200))
+
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(240))
+                action()
+                try? await Task.sleep(for: .milliseconds(960))
                 waveProgress = 0
                 gradientRotation = 0
             }
         } label: {
             ZStack {
                 label()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 Capsule()
                     .fill(
@@ -185,6 +192,9 @@ struct WaveActionButton<Label: View>: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .frame(height: height)
+        .contentShape(Capsule())
         .disabled(isDisabled)
     }
 }
