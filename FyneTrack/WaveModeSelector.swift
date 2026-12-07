@@ -1,6 +1,5 @@
 import SwiftUI
 import UIKit
-import DistortionWavesKit
 
 struct WaveModeSelector: View {
     @Binding var isNeuro: Bool
@@ -22,12 +21,10 @@ struct WaveModeSelector: View {
         }
         .padding(4)
         .background {
-            Capsule()
-                .fill(Color(uiColor: .secondarySystemGroupedBackground))
+            Capsule().fill(Color(uiColor: .secondarySystemGroupedBackground))
         }
         .overlay {
-            Capsule()
-                .strokeBorder(Color(uiColor: .separator).opacity(0.35), lineWidth: 0.7)
+            Capsule().strokeBorder(Color(uiColor: .separator).opacity(0.35), lineWidth: 0.7)
         }
         .frame(height: 54)
         .onAppear(perform: startGradientAnimation)
@@ -43,7 +40,7 @@ struct WaveModeSelector: View {
 
     private func startGradientAnimation() {
         guard !reduceMotion else { return }
-        withAnimation(.linear(duration: 7).repeatForever(autoreverses: false)) {
+        withAnimation(.linear(duration: 5).repeatForever(autoreverses: false)) {
             gradientRotation = 360
         }
     }
@@ -69,8 +66,7 @@ struct WaveModeSelector: View {
             .frame(height: 44)
             .background {
                 if selected {
-                    Capsule()
-                        .fill(accent.opacity(colorScheme == .dark ? 0.16 : 0.10))
+                    Capsule().fill(accent.opacity(colorScheme == .dark ? 0.16 : 0.10))
                 }
             }
             .overlay {
@@ -91,9 +87,10 @@ struct WaveModeSelector: View {
                                 startAngle: .degrees(gradientRotation),
                                 endAngle: .degrees(gradientRotation + 360)
                             ),
-                            lineWidth: selected ? 2 : 1.5
+                            lineWidth: selected ? 2.4 : 1.7
                         )
-                        .opacity(selected ? 1 : 0.82)
+                        .opacity(selected ? 1 : 0.9)
+                        .shadow(color: Color(hex: 0x8B6BFF).opacity(0.35), radius: selected ? 7 : 3)
                 }
             }
             .contentShape(Capsule())
@@ -106,86 +103,88 @@ struct WaveModeSelector: View {
 struct WaveActionButton<Label: View>: View {
     let action: () -> Void
     let height: CGFloat
-    let style: DistortionWaveStyle
     let isDisabled: Bool
     @ViewBuilder let label: () -> Label
 
-    @State private var isRevealed = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var waveProgress = 0.0
+    @State private var gradientRotation = 0.0
 
     init(
         action: @escaping () -> Void,
-        height: CGFloat = 52,
-        style: DistortionWaveStyle = .center,
+        height: CGFloat = 58,
         isDisabled: Bool = false,
         @ViewBuilder label: @escaping () -> Label
     ) {
         self.action = action
         self.height = height
-        self.style = style
         self.isDisabled = isDisabled
         self.label = label
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            let size = geometry.size
-            let sourceWidth = min(44, size.width * 0.82)
-            let sourceHeight = min(44, size.height * 0.82)
-            DistortionWave(
-                isRevealed: isRevealed,
-                source: CGRect(
-                    x: (size.width - sourceWidth) / 2,
-                    y: (size.height - sourceHeight) / 2,
-                    width: sourceWidth,
-                    height: sourceHeight
-                ),
-                style: waveStyle,
-                onFinish: finishWave
-            ) {
-                actionButton
-            } revealed: {
-                actionButton
-            }
-        }
-        .frame(height: height)
-        .accessibilityElement(children: .contain)
-    }
-
-    private var waveStyle: DistortionWaveStyle {
-        var tuned = style
-        tuned.palette = .colorful
-        tuned.anticipation = 0.07
-        tuned.travel = 0.85
-        tuned.particleCount = 12
-        tuned.particleLife = 0.85
-        tuned.particleSpread = 0.55
-        tuned.aberration = 0.08
-        tuned.amplitude = 6
-        tuned.blur = 2.5
-        tuned.strength = 0.38
-        tuned.rimStrength = 0.42
-        tuned.rimWidth = 4
-        tuned.rimPulse = 0.18
-        tuned.cornerRadius = height / 2
-        return tuned
-    }
-
-    private var actionButton: some View {
         Button {
-            guard !isRevealed, !isDisabled else { return }
-            isRevealed = true
+            guard !isDisabled else { return }
+            action()
+            guard !reduceMotion else { return }
+            waveProgress = 0
+            gradientRotation = 0
+            withAnimation(.easeOut(duration: 0.95)) {
+                waveProgress = 1
+                gradientRotation = 150
+            }
+            Task {
+                try? await Task.sleep(for: .milliseconds(1000))
+                waveProgress = 0
+                gradientRotation = 0
+            }
         } label: {
-            label()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
+            ZStack {
+                label()
+
+                Capsule()
+                    .fill(
+                        RadialGradient(
+                            colors: [
+                                Color.white.opacity(0.42 * (1 - waveProgress)),
+                                Color(hex: 0xA78BFA).opacity(0.22 * (1 - waveProgress)),
+                                .clear
+                            ],
+                            center: .center,
+                            startRadius: 2,
+                            endRadius: 180
+                        )
+                    )
+                    .blendMode(.screen)
+                    .allowsHitTesting(false)
+
+                Capsule()
+                    .strokeBorder(
+                        AngularGradient(
+                            colors: [
+                                Color.white,
+                                Color(hex: 0xFFCB75),
+                                Color(hex: 0xFF6D9A),
+                                Color(hex: 0x8A7BFF),
+                                Color(hex: 0x69D8FF),
+                                Color.white
+                            ],
+                            center: .center,
+                            startAngle: .degrees(gradientRotation),
+                            endAngle: .degrees(gradientRotation + 360)
+                        ),
+                        lineWidth: 2.5
+                    )
+                    .opacity(waveProgress * 0.95)
+                    .shadow(color: Color(hex: 0x9B7BFF).opacity(waveProgress * 0.65), radius: 12)
+                    .allowsHitTesting(false)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .clipShape(Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .disabled(isDisabled || isRevealed)
-    }
-
-    private func finishWave() {
-        guard isRevealed else { return }
-        isRevealed = false
-        action()
+        .disabled(isDisabled)
     }
 }
