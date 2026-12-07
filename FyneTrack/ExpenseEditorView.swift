@@ -312,16 +312,22 @@ struct ExpenseEditorView: View {
     }
 
     private var saveButton: some View {
-        Button { save() } label: {
-            Text(isDeveloperActivation ? "Включить режим разработчика" : (expense == nil ? "Добавить расход" : "Сохранить изменения"))
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .background(canSave ? accent : Color.gray.opacity(0.55), in: Capsule())
+        WaveActionButton(
+            action: save,
+            height: 54,
+            style: .vertical,
+            isDisabled: !canSave
+        ) {
+            HStack(spacing: 9) {
+                Image(systemName: expense == nil ? "plus" : "checkmark")
+                Text(isDeveloperActivation ? "Включить режим разработчика" : (expense == nil ? "Добавить расход" : "Сохранить изменения"))
+            }
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 18)
+            .background(canSave ? accent : Color.gray.opacity(0.55), in: Capsule())
         }
-        .buttonStyle(.plain)
-        .disabled(!canSave)
     }
 
     private func sectionLabel(_ value: String) -> some View {

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 extension GradientPreset {
     func colors(for colorScheme: ColorScheme) -> [Color] {
@@ -63,32 +64,18 @@ struct AppGradientBackground: View {
     let preset: GradientPreset
 
     var body: some View {
-        Group {
-            if preset == .solid {
-                preset.colors(for: colorScheme)[0]
-            } else {
-                LinearGradient(colors: preset.colors(for: colorScheme), startPoint: .topLeading, endPoint: .bottomTrailing)
+        Color(uiColor: .systemGroupedBackground)
+            .overlay {
+                if preset != .solid {
+                    RadialGradient(
+                        colors: [preset.accent.opacity(colorScheme == .dark ? 0.10 : 0.075), .clear],
+                        center: .topTrailing,
+                        startRadius: 8,
+                        endRadius: 430
+                    )
+                }
             }
-        }
-        .overlay(alignment: .topTrailing) {
-            if preset != .solid {
-            Circle()
-                .fill(preset.accent.opacity(colorScheme == .dark ? 0.15 : 0.20))
-                .frame(width: 260, height: 260)
-                .blur(radius: 75)
-                .offset(x: 110, y: -105)
-            }
-        }
-        .overlay(alignment: .bottomLeading) {
-            if preset != .solid {
-            Circle()
-                .fill(preset.accent.opacity(colorScheme == .dark ? 0.12 : 0.16))
-                .frame(width: 240, height: 240)
-                .blur(radius: 85)
-                .offset(x: -100, y: 100)
-            }
-        }
-        .ignoresSafeArea()
+            .ignoresSafeArea()
     }
 }
 
@@ -141,50 +128,26 @@ private struct GlassSurfaceModifier<S: InsettableShape>: ViewModifier {
     let tint: Color?
     let elevated: Bool
 
-    private var isDark: Bool { colorScheme == .dark }
-
     func body(content: Content) -> some View {
         content.background {
             shape
-                .fill(.regularMaterial)
-                .overlay {
-                    shape.fill(
-                        LinearGradient(
-                            stops: [
-                                .init(color: Color.white.opacity(isDark ? 0.12 : 0.52), location: 0),
-                                .init(color: Color.white.opacity(isDark ? 0.045 : 0.20), location: 0.34),
-                                .init(color: Color.clear, location: 0.68),
-                                .init(color: Color.black.opacity(isDark ? 0.12 : 0.035), location: 1)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                }
+                .fill(Color(uiColor: .secondarySystemGroupedBackground))
                 .overlay {
                     if let tint {
-                        shape.fill(tint.opacity(isDark ? 0.075 : 0.045))
+                        shape.fill(tint.opacity(colorScheme == .dark ? 0.10 : 0.055))
                     }
                 }
                 .overlay {
                     shape.strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(isDark ? 0.28 : 0.78),
-                                Color.white.opacity(isDark ? 0.10 : 0.34),
-                                Color.white.opacity(isDark ? 0.06 : 0.18)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 0.9
+                        Color(uiColor: .separator).opacity(colorScheme == .dark ? 0.45 : 0.28),
+                        lineWidth: 0.7
                     )
                 }
                 .shadow(
-                    color: elevated ? Color.black.opacity(isDark ? 0.16 : 0.075) : .clear,
-                    radius: elevated ? 18 : 0,
+                    color: Color.black.opacity(elevated ? (colorScheme == .dark ? 0.12 : 0.035) : 0),
+                    radius: elevated ? 12 : 0,
                     x: 0,
-                    y: elevated ? 7 : 0
+                    y: elevated ? 4 : 0
                 )
         }
     }

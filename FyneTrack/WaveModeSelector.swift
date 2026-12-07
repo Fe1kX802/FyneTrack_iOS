@@ -7,134 +7,44 @@ struct WaveModeSelector: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isRevealed = false
-    @State private var isTransitioning = false
-    @State private var settledMode = false
-    @State private var outgoingMode = false
-    @State private var incomingMode = false
     @State private var gradientRotation = 0.0
 
-    private var waveStyle: DistortionWaveStyle {
-        var style = DistortionWaveStyle.center
-        style.palette = .colorful
-        style.anticipation = 0.16
-        style.travel = 1.65
-        style.linger = -0.12
-        style.rimFade = 1.25
-        style.hairlineLinger = 0.18
-        style.hairlineFade = 1.35
-        style.cornerRadius = 28
-        style.rimWidth = 9
-        style.rimPulse = 0.48
-        style.particleCount = 42
-        style.particleLife = 1.3
-        style.particleSpread = 0.82
-        style.aberration = 0.32
-        style.amplitude = 15
-        style.blur = 9
-        style.strength = 0.78
-        style.rimStrength = 0.72
-        return style
-    }
-
     var body: some View {
-        GeometryReader { geometry in
-            DistortionWave(
-                isRevealed: isRevealed,
-                source: CGRect(
-                    x: geometry.size.width / 2 - 22,
-                    y: geometry.size.height / 2 - 22,
-                    width: 44,
-                    height: 44
-                ),
-                style: waveStyle,
-                onFinish: finishTransition
-            ) {
-                selector(mode: outgoingMode)
-            } revealed: {
-                selector(mode: incomingMode)
+        HStack(spacing: 5) {
+            modeButton(title: "Статистика", selected: !isNeuro) {
+                isNeuro = false
+            }
+
+            modeButton(title: "Нейроотчёт", selected: isNeuro, symbol: "sparkles") {
+                isNeuro = true
             }
         }
-        .frame(height: 58)
-        .frame(maxWidth: .infinity)
-        .onAppear {
-            settledMode = isNeuro
-            outgoingMode = isNeuro
-            incomingMode = isNeuro
-            if !reduceMotion {
-                startGradientAnimation()
-            }
+        .padding(4)
+        .background {
+            Capsule()
+                .fill(Color(uiColor: .secondarySystemGroupedBackground))
         }
-        .onChange(of: reduceMotion) { _, isReduced in
-            if isReduced {
+        .overlay {
+            Capsule()
+                .strokeBorder(Color(uiColor: .separator).opacity(0.35), lineWidth: 0.7)
+        }
+        .frame(height: 54)
+        .onAppear(perform: startGradientAnimation)
+        .onChange(of: reduceMotion) { _, reduced in
+            if reduced {
                 gradientRotation = 0
             } else {
                 startGradientAnimation()
             }
         }
-        .onChange(of: isNeuro) { _, newValue in
-            if !isTransitioning {
-                settledMode = newValue
-                outgoingMode = newValue
-                incomingMode = newValue
-            }
-        }
+        .accessibilityElement(children: .contain)
     }
 
     private func startGradientAnimation() {
-        withAnimation(.linear(duration: 5).repeatForever(autoreverses: false)) {
+        guard !reduceMotion else { return }
+        withAnimation(.linear(duration: 7).repeatForever(autoreverses: false)) {
             gradientRotation = 360
         }
-    }
-
-    private func select(_ mode: Bool) {
-        guard !isTransitioning, mode != settledMode else { return }
-
-        if isRevealed {
-            outgoingMode = mode
-            incomingMode = settledMode
-        } else {
-            outgoingMode = settledMode
-            incomingMode = mode
-        }
-
-        isTransitioning = true
-        isRevealed.toggle()
-    }
-
-    private func finishTransition() {
-        let destination = isRevealed ? incomingMode : outgoingMode
-        settledMode = destination
-        isNeuro = destination
-        isTransitioning = false
-    }
-
-    private func selector(mode: Bool) -> some View {
-        HStack(spacing: 5) {
-            modeButton(title: "Статистика", selected: !mode) {
-                select(false)
-            }
-
-            modeButton(title: "Нейроотчёт", selected: mode, symbol: "sparkles") {
-                select(true)
-            }
-        }
-        .padding(4)
-        .background {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(colorScheme == .dark
-                      ? Color(red: 0.105, green: 0.11, blue: 0.14)
-                      : Color.white)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .strokeBorder(
-                    colorScheme == .dark ? Color.white.opacity(0.13) : Color.black.opacity(0.07),
-                    lineWidth: 0.8
-                )
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .accessibilityElement(children: .contain)
     }
 
     private func modeButton(
@@ -150,46 +60,130 @@ struct WaveModeSelector: View {
                         .font(.system(size: 12, weight: .semibold))
                 }
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .lineLimit(1)
             }
             .foregroundStyle(selected ? Color.primary : Color.secondary)
             .frame(maxWidth: .infinity)
-            .frame(height: 42)
+            .frame(height: 44)
             .background {
                 if selected {
                     Capsule()
-                        .fill(accent.opacity(colorScheme == .dark ? 0.24 : 0.15))
-                        .overlay {
-                            if modeIsNeuro(title: title) {
-                                Capsule()
-                                    .stroke(
-                                        AngularGradient(
-                                            colors: [
-                                                Color(red: 0.96, green: 0.24, blue: 0.27),
-                                                Color(red: 1.00, green: 0.78, blue: 0.22),
-                                                Color(red: 0.20, green: 0.48, blue: 0.96),
-                                                Color(red: 0.58, green: 0.30, blue: 0.88),
-                                                Color(red: 0.96, green: 0.24, blue: 0.27)
-                                            ],
-                                            center: .center,
-                                            startAngle: .degrees(gradientRotation),
-                                            endAngle: .degrees(gradientRotation + 360)
-                                        ),
-                                        lineWidth: 1.7
-                                    )
-                            }
-                        }
+                        .fill(accent.opacity(colorScheme == .dark ? 0.16 : 0.10))
+                }
+            }
+            .overlay {
+                if title == "Нейроотчёт" {
+                    Capsule()
+                        .strokeBorder(
+                            AngularGradient(
+                                colors: [
+                                    Color(hex: 0xFF5B63),
+                                    Color(hex: 0xFFB547),
+                                    Color(hex: 0xF5DF5B),
+                                    Color(hex: 0x4DCB9A),
+                                    Color(hex: 0x55A7FF),
+                                    Color(hex: 0xA77BFF),
+                                    Color(hex: 0xFF5B63)
+                                ],
+                                center: .center,
+                                startAngle: .degrees(gradientRotation),
+                                endAngle: .degrees(gradientRotation + 360)
+                            ),
+                            lineWidth: selected ? 2 : 1.5
+                        )
+                        .opacity(selected ? 1 : 0.82)
                 }
             }
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .disabled(isTransitioning)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
+}
 
-    private func modeIsNeuro(title: String) -> Bool {
-        title == "Нейроотчёт"
+struct WaveActionButton<Label: View>: View {
+    let action: () -> Void
+    let height: CGFloat
+    let style: DistortionWaveStyle
+    let isDisabled: Bool
+    @ViewBuilder let label: () -> Label
+
+    @State private var isRevealed = false
+
+    init(
+        action: @escaping () -> Void,
+        height: CGFloat = 52,
+        style: DistortionWaveStyle = .vertical,
+        isDisabled: Bool = false,
+        @ViewBuilder label: @escaping () -> Label
+    ) {
+        self.action = action
+        self.height = height
+        self.style = style
+        self.isDisabled = isDisabled
+        self.label = label
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let size = geometry.size
+            DistortionWave(
+                isRevealed: isRevealed,
+                source: CGRect(
+                    x: size.width / 2 - min(22, size.width / 5),
+                    y: size.height / 2 - min(22, size.height / 2),
+                    width: min(44, size.width / 2),
+                    height: min(44, size.height)
+                ),
+                style: waveStyle,
+                onFinish: finishWave
+            ) {
+                actionButton
+            } revealed: {
+                actionButton
+            }
+        }
+        .frame(height: height)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var waveStyle: DistortionWaveStyle {
+        var tuned = style
+        tuned.palette = .colorful
+        tuned.anticipation = 0.07
+        tuned.travel = 1.15
+        tuned.particleCount = 12
+        tuned.particleLife = 0.85
+        tuned.particleSpread = 0.55
+        tuned.aberration = 0.08
+        tuned.amplitude = 6
+        tuned.blur = 2.5
+        tuned.strength = 0.38
+        tuned.rimStrength = 0.42
+        tuned.rimWidth = 4
+        tuned.rimPulse = 0.18
+        tuned.cornerRadius = height / 2
+        return tuned
+    }
+
+    private var actionButton: some View {
+        Button {
+            guard !isRevealed, !isDisabled else { return }
+            action()
+            isRevealed = true
+        } label: {
+            label()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(isDisabled || isRevealed)
+    }
+
+    private func finishWave() {
+        if isRevealed {
+            isRevealed = false
+        }
     }
 }

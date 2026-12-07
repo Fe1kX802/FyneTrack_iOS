@@ -183,15 +183,20 @@ struct ContentView: View {
 
                     Spacer(minLength: 0)
 
-                    Button {
-                        activeSheet = SheetRoute(.editor(nil, isActual: showActualExpenses))
-                    } label: {
+                    WaveActionButton(
+                        action: {
+                            activeSheet = SheetRoute(.editor(nil, isActual: showActualExpenses))
+                        },
+                        height: 44,
+                        style: .center
+                    ) {
                         Image(systemName: "plus")
                             .font(.system(size: 19, weight: .semibold))
+                            .foregroundStyle(.white)
                             .frame(width: 44, height: 44)
-                            .glassBackground(in: Circle(), tint: store.settings.gradientPreset.accent)
+                            .background(store.settings.gradientPreset.accent, in: Circle())
                     }
-                    .buttonStyle(.plain)
+                    .frame(width: 44, height: 44)
                     .accessibilityLabel("Добавить расход")
                 }
 
