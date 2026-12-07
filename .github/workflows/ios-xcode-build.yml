@@ -57,7 +57,7 @@ jobs:
         run: |
           xcodebuild -resolvePackageDependencies -project "$PROJECT" -scheme FyneTrack
 
-      - name: Build for iOS Simulator
+      - name: Build for generic iOS device
         run: |
           set -o pipefail
           xcodebuild \
@@ -69,7 +69,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
 
-      - name: Package Xcode project and simulator app
+      - name: Package Xcode project and device app
         if: always()
         run: |
           mkdir -p dist
