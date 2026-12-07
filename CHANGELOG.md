@@ -10,7 +10,7 @@
 - Для shader-перехода используются отдельные непрозрачные поверхности без SwiftUI Material, как требует документация библиотеки.
 - Добавлен скрипт `scripts/prepare-xcode-project.sh`: распаковка Xcode-проекта и идемпотентное подключение пакета.
 - Исправлена существовавшая синтаксическая ошибка в `SettingsView.swift` (буквальная последовательность `\\n` перед `signature`).
-- GitHub Actions теперь подготавливает проект, собирает generic iOS device target и публикует архив Xcode-проекта, device .app и build log.
+- GitHub Actions проверил сборку на Xcode 26.3: generic iOS device build завершился успешно; опубликованы архив Xcode-проекта, device .app и build log. Simulator build пока невозможен из-за отсутствующего simulator slice в текущем llama.swift XCFramework.
 
 ### Reports UI — 2026-12-07
 - Добавлена кнопка `i` на главный экран для прямого открытия отчёта.
