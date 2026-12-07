@@ -27,11 +27,11 @@
 - Локальные уведомления можно включить, задать lead time 1–21 день и выбрать важность.
 - Кнопка `i` на главном экране открывает единый экран отчёта напрямую. Вкладка «Статистика» показывает основную статистику, а ниже — подробную аналитику (важность, потенциальная экономия, сравнение ожидаемых/фактических расходов). Вкладка нейроотчёта использует локальную Qwen-модель.
 - UI использует системные iOS grouped backgrounds и secondary grouped surfaces, системные разделители, сдержанный акцентный цвет и динамическую светлую/тёмную тему. Карточки не должны выглядеть как тяжёлые стеклянные панели; сохранять нативные контрасты, отступы и типографику.
-- Переключатель режимов отчёта использует DistortionWavesKit как полноэкранный переход между статистикой и нейроотчётом; источник волны расположен в области кнопки «Нейроотчёт», а волна проходит по всей поверхности экрана. Контент обеих сторон перехода должен оставаться непрозрачным и без SwiftUI Material/UIKit-backed представлений.
-- Кнопки формирования отчёта и сохранения расхода используют локальный SwiftUI wave/glow feedback, ограниченный Capsule-клипом (без shader-прямоугольников). Кнопка добавления расхода на главном экране остаётся исходной системной glass-кнопкой без анимации.
+- Переключение «Статистика / Нейроотчёт» выполняется через единый reportScreen(mode:) с нативным crossfade. DistortionWave нельзя оборачивать вокруг экранов отчёта: в текущей структуре это приводило к исчезновению/неотрисовке содержимого ScrollView.
+- Кнопки формирования отчёта и сохранения расхода используют локальный SwiftUI glow/ripple, ограниченный Capsule-клипом (без shader-прямоугольников). Кнопка «Добавить расход» в редакторе имеет видимую высоту 72 pt; её label обязан заполнять высоту контейнера. Плюс на главном экране остаётся исходной glass-кнопкой 44×44 без анимации.
 - DistortionWavesKit закреплён на upstream commit `a1b5bde2fb00fcecc4143f0f1d516f3bb5e5759a` из `https://github.com/Jakubantalik/Libraries.dev`; product `DistortionWavesKit`, MIT, iOS 17+.
 - Xcode project остаётся архивом `FyneTrack.xcodeproj.zip`. Перед открытием запускай `bash scripts/prepare-xcode-project.sh`: он извлекает `FyneTrack.xcodeproj`, идемпотентно добавляет remote Swift package/product через Ruby gem `xcodeproj` и открывает проект. Извлечённый bundle исключён через `.gitignore`.
-- `FyneTrack/WaveModeSelector.swift` — selector и настройка wave style; при изменении отчётного режима сохранять чередование направления wave и блокировку повторного нажатия до завершения анимации.
+- `FyneTrack/WaveModeSelector.swift` — selector режимов и анимированная градиентная рамка нейроотчёта.
 - GitHub Actions workflow `.github/workflows/ios-xcode-build.yml` подготавливает проект, разрешает SPM, собирает generic iOS device target и загружает архив проекта, device .app и лог. Simulator-сборка текущего llama.swift XCFramework не поддерживает: в бинарнике отсутствует simulator slice.
 
 ## 3. Архитектура и файлы
@@ -47,7 +47,7 @@
 - `FyneTrack/NotificationManager.swift` — UserNotifications scheduling/cancellation.
 - `FyneTrack/IconManager.swift` — UIApplication alternate app icons.
 - `FyneTrack/ReportView.swift` — статистика месяца, category breakdown, partial-month logic, Qwen report UI and report validation.
-- `FyneTrack/WaveModeSelector.swift` — DistortionWavesKit-backed circular transition selector for statistics/neuro report modes.
+- `FyneTrack/WaveModeSelector.swift` — SwiftUI selector with animated gradient border for neuro report mode.
 - `FyneTrack/QwenAIService.swift` — QwenModelManager download/verify/delete and llama inference engine.
 - `FyneTrack/SyncArchitecture.swift` — типы и протоколы будущего provider-neutral sync; это не реализация CloudKit.
 - `FyneTrack/Info.plist` — app metadata/platform settings.
